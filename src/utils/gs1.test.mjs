@@ -70,6 +70,24 @@ test('a key press that types a Latin character types it; another types its physi
   assert.equal(scannedCharacter(key('Numpad3', '٣'), 'F8'), '3');
 });
 
+test('in an Arabic layout, shifted keys that type Latin punctuation type their US character', () => {
+  const shifted = (code, typed) => scannedCharacter(key(code, typed, { shiftKey: true }), 'F8');
+  assert.equal(shifted('KeyD', ']'), 'D');
+  assert.equal(shifted('KeyF', '['), 'F');
+  assert.equal(shifted('KeyL', '/'), 'L');
+  assert.equal(shifted('KeyB', 'لا'), 'B');
+  assert.equal(shifted('Digit9', ')'), '(');
+  assert.equal(shifted('Comma', ','), '<');
+  assert.equal(shifted('BracketLeft', '<'), '{');
+  assert.equal(shifted('Digit1', '!'), null, 'its own');
+  assert.equal(scannedCharacter(key('Backquote', 'Dead'), 'F8'), '`', 'a dead key');
+});
+
+test('a key sent without its Shift types the shifted character it names', () => {
+  assert.equal(scannedCharacter(key('Digit1', '!'), 'F8'), null);
+  assert.equal(scannedCharacter(key('KeyQ', 'Q'), 'F8'), null);
+});
+
 test('the separator key, or Ctrl+], types GS; other keys do what they do', () => {
   assert.equal(scannedCharacter(key('F8', 'F8'), 'F8'), GS);
   assert.equal(scannedCharacter(key('F9', 'F9'), 'F8'), null);

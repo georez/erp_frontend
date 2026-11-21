@@ -160,37 +160,67 @@ const KEY_CHARACTERS = {
   Backquote: ['`', '~'], Space: [' ', ' '],
 };
 
+/** A physical key's characters on a US keyboard, unshifted and shifted (CapsLock swapping a letter's); null if none. */
+function usCharacters(event) {
+  const letter = /^Key([A-Z])$/.exec(event.code ?? '');
+  if (letter) {
+    const capsLock = event.getModifierState?.('CapsLock') ?? false;
+    const lower = letter[1].toLowerCase();
+    return capsLock ? [letter[1], lower] : [lower, letter[1]];
+  }
+  const numpad = /^Numpad([0-9])$/.exec(event.code ?? '');
+  if (numpad) {
+    return [numpad[1], numpad[1]];
+  }
+  return KEY_CHARACTERS[event.code] ?? null;
+}
+
+// A key's name rather than a character it types (Enter, Backspace, ArrowLeft, Shift, F8...); a dead key's is read
+// from its physical key
+const isNamedKey = (key) => /^[A-Z][A-Za-z0-9]+$/.test(key ?? '') && key !== 'Dead' && key !== 'Unidentified';
+
 /**
- * What a key press in the scan field types instead of what the keyboard layout makes of it: a scanner types its code
- * key by key, and in an Arabic layout its letters would come out Arabic, so a key that types something else than a
- * Latin character is read from the physical key. The key the settings name for the group separator (e.g. F8), or
- * Ctrl+] (how some scanners send it), types GS. Null: the key does what it does (a Latin character, Enter,
- * Backspace, a paste...).
+ * The character a key press of a scanner stands for, whatever the keyboard layout makes of it: a scanner presses the
+ * keys of a US keyboard, and another layout types other characters on them. An Arabic one types its letters, and
+ * Latin punctuation on some shifted keys (Shift+D types ], Shift+9 types ), Shift+, types ,), so a key that types
+ * something else than its own character on a US keyboard is read from the physical key. The key the settings name for
+ * the group separator (e.g. F8), or Ctrl+] (how some scanners send it), types GS. Null: a key that types nothing (Enter,
+ * Backspace, a shortcut, a paste...).
  *
  * @param {KeyboardEvent} event
  * @param {string|null} separatorKey  the key the scanner presses for the group separator, e.g. "F8"
  */
-export function scannedCharacter(event, separatorKey) {
+export function scannerCharacter(event, separatorKey) {
   if (separatorKey && event.key === separatorKey) {
     return GROUP_SEPARATOR;
   }
   if (event.ctrlKey && event.code === 'BracketRight') {
     return GROUP_SEPARATOR;
   }
-  if (event.ctrlKey || event.altKey || event.metaKey || /^[ -~]$/.test(event.key)) {
+  if (event.ctrlKey || event.altKey || event.metaKey || isNamedKey(event.key)) {
     return null;
   }
-  const letter = /^Key([A-Z])$/.exec(event.code ?? '');
-  if (letter) {
-    const capsLock = event.getModifierState?.('CapsLock') ?? false;
-    return event.shiftKey !== capsLock ? letter[1] : letter[1].toLowerCase();
+  const characters = usCharacters(event);
+  if (characters === null) {
+    return /^[ -~]$/.test(event.key) ? event.key : null;
   }
-  const numpad = /^Numpad([0-9])$/.exec(event.code ?? '');
-  if (numpad) {
-    return numpad[1];
+  // A key sent without its Shift (as a test driver does) types the shifted character it names
+  if (!event.shiftKey && event.key === characters[1]) {
+    return event.key;
   }
-  const characters = KEY_CHARACTERS[event.code];
-  return characters ? characters[event.shiftKey ? 1 : 0] : null;
+  return characters[event.shiftKey ? 1 : 0];
+}
+
+/**
+ * What a key press in the scan field types instead of what the keyboard layout makes of it (scannerCharacter). Null:
+ * the key does what it does (its own character, Enter, Backspace, a paste...).
+ *
+ * @param {KeyboardEvent} event
+ * @param {string|null} separatorKey  the key the scanner presses for the group separator, e.g. "F8"
+ */
+export function scannedCharacter(event, separatorKey) {
+  const character = scannerCharacter(event, separatorKey);
+  return character === event.key ? null : character;
 }
 
 /** Whether the scanner's group separator setting is a key (F1-F12) rather than a character. */

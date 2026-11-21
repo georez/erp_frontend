@@ -1,12 +1,12 @@
 'use client';
 
 import { Alert, Autocomplete, Stack, TextField } from '@mui/material';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { formatExpiry } from '@/utils/expiryDates';
 import { fetchJson } from '@/utils/fetchJson';
 import {
-  GROUP_SEPARATOR, gtinOf, isPlainBarcode, isSeparatorKey, parseDataMatrix, scannedCharacter,
+  GROUP_SEPARATOR, gtinOf, isPlainBarcode, isSeparatorKey, parseDataMatrix, scannedCharacter, scannerCharacter,
 } from '@/utils/gs1';
 import { isFull, productsOfBarcode, rowForScan, scannedProduct } from '@/utils/serialScans';
 import { EntryRow, OkButton } from './EntryFields';
@@ -28,9 +28,31 @@ import { checkExpiry, checkSerialNumber, hasErrors } from './entryChecks';
  *
  * Keys are typed by their physical key, so a scanner's code stays Latin in an Arabic layout, and the settings'
  * separator key (e.g. F8) types GS; written straight into the field, as a scanner types faster than the page redraws.
+ * A scanner's keys typed with the cursor elsewhere (in the entry row, after a product went into it) are told by their
+ * speed and go into the scan field, what the first of them typed where the cursor was taken back.
  */
 
 const EMPTY_PACK = { gtin: '', batchNumber: '', expiry: '', serialNumber: '' };
+
+// A scanner types its code key after key a few milliseconds apart, a person much slower (a held key repeats about
+// every 33 ms, but says so): this many keys this close are a scanner's
+const SCANNER_KEYS = 4;
+const SCANNER_GAP_MS = 35;
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
+
+/** A text field's value, to put back what a scanner's first keys typed into it; null for another element. */
+const valueOf = (element) => (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+  ? element.value
+  : null);
+
+/** Puts a text field's value back, as its own setter would, for React to see the change. */
+function putBack(element, value) {
+  if (value === null || element.value === value) {
+    return;
+  }
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set.call(element, value);
+  element.dispatchEvent(new Event('input', { bubbles: true }));
+}
 
 const rowLabel = (row) => (row.batchNumber
   ? `${row.productName} · ${row.batchNumber} · ${formatExpiry(row.expiryDate)}`
@@ -66,6 +88,45 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
   const { data: scanner } = useSWR('/api/settings/scanner', fetchJson);
   const separator = scanner?.groupSeparator ?? null;
   const separatorKey = isSeparatorKey(separator) ? separator : null;
+
+  // A scanner's keys typed outside the scan field: into it once they're told from a person's
+  useEffect(() => {
+    // The keys typed so far close together: their characters, the last one's time, and the fields they typed into
+    // with what each held before
+    let burst = null;
+    const handleKeyDown = (event) => {
+      if (MODIFIER_KEYS.includes(event.key)) {
+        // A scanner presses Shift for a capital letter
+        return;
+      }
+      const field = scanRef.current;
+      const character = scannerCharacter(event, separatorKey);
+      if (!field || event.target === field || character === null || event.repeat || event.isComposing
+        || event.target.closest?.('[role="dialog"]')) {
+        burst = null;
+        return;
+      }
+      if (!burst || event.timeStamp - burst.last > SCANNER_GAP_MS) {
+        burst = { characters: [], last: 0, fields: new Map() };
+      }
+      burst.characters.push(character);
+      burst.last = event.timeStamp;
+      if (!burst.fields.has(event.target)) {
+        burst.fields.set(event.target, valueOf(event.target));
+      }
+      if (burst.characters.length < SCANNER_KEYS) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      burst.fields.forEach((value, element) => putBack(element, value));
+      field.focus();
+      field.value = burst.characters.join('');
+      burst = null;
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [separatorKey]);
 
   /** Whether the product's serial is on the document already, on any of its rows. */
   const isOnDocument = (productId, serialNumber) => (rows ?? []).some((row) => row.productId === productId
