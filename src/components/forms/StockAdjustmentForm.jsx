@@ -40,11 +40,20 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
  * aren't in stock, which need the line's discount; the rest of the count is pieces without a serial.
  */
 
-const EMPTY_HEADER = { warehouseId: null, description: '' };
+// missingBatchesLost: a full count, whose products' batches not entered count as lost (shown counted 0, greyed)
+const EMPTY_HEADER = { warehouseId: null, description: '', missingBatchesLost: false };
 const EMPTY_ENTRY = { productId: null, batchNumber: '', expiryDate: '', countedQuantity: '', discountPercent: '' };
 
-const headerFrom = (loaded) => ({ warehouseId: loaded.warehouseId, description: loaded.description ?? '' });
-const headerBody = (header) => ({ warehouseId: header.warehouseId, description: header.description.trim() || null });
+const headerFrom = (loaded) => ({
+  warehouseId: loaded.warehouseId, description: loaded.description ?? '', missingBatchesLost: loaded.missingBatchesLost,
+});
+const headerBody = (header) => ({
+  warehouseId: header.warehouseId, description: header.description.trim() || null,
+  missingBatchesLost: header.missingBatchesLost,
+});
+
+/** Whether the line is one the count entered, not one of a full count's batches it didn't (counted 0, lost). */
+const isEntered = (line) => line.entered !== false;
 
 /** The entry row's errors by field, and the line to send when it has none. */
 function checkEntry(entry) {
@@ -78,7 +87,8 @@ const entryFromLine = (line) => ({
   productId: line.productId,
   batchNumber: line.batchNumber,
   expiryDate: formatExpiry(line.expiryDate),
-  countedQuantity: line.countedQuantity,
+  // A batch not entered: its count to be typed
+  countedQuantity: isEntered(line) ? line.countedQuantity : '',
   discountPercent: line.discountPercent ?? '',
 });
 
@@ -160,7 +170,7 @@ const gridColumns = (isPosted, onDelete) => [
   costDiscountColumn,
   amountColumn('unitCost', 'تكلفة الوحدة', 100),
   valueColumn,
-  ...deleteColumn(isPosted, onDelete),
+  ...deleteColumn(isPosted, onDelete, undefined, isEntered),
 ];
 
 /**
@@ -212,7 +222,7 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
 
   const lines = useMemo(() => adjustment?.lines ?? [], [adjustment]);
   // Each line is a batch, taking serials up to its count: the serials section's rows
-  const serialRows = useMemo(() => lines.map((line) => ({
+  const serialRows = useMemo(() => lines.filter(isEntered).map((line) => ({
     ...line, rowId: line.id, quantity: line.countedQuantity,
   })), [lines]);
   const missingSerials = missingSerialsText(lines);
@@ -283,6 +293,9 @@ ${missingSerials}`,
         value={header.warehouseId} disabled={!editable} onChange={(warehouseId) => doc.changeHeader({ warehouseId })} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
+      <FormControlLabel label="التشغيلات غير المُدخلة عجز" sx={{ flexShrink: 0, mx: 0 }} disabled={!editable}
+        control={<Switch size="small" checked={header.missingBatchesLost}
+          onChange={(event) => doc.changeHeader({ missingBatchesLost: event.target.checked })} />} />
       {editable && <FormControlLabel label="التشغيلات" sx={{ flexShrink: 0, mx: 0 }}
         control={<Switch size="small" checked={batchesPanelShown}
           onChange={(event) => setBatchesPanelShown(event.target.checked)} />} />}
@@ -324,6 +337,7 @@ ${missingSerials}`,
       onHide={() => setBatchesPanelShown(false)} />}
 
     <LinesGrid rows={lines} columnDefs={columnDefs} pinnedBottomRowData={totals} readOnly={isPosted}
+      rowStyleOf={(line) => (isEntered(line) ? undefined : { color: '#757575', fontStyle: 'italic' })}
       onEdit={(line) => entryRow.fill(entryFromLine(line), countedRef)}
       emptyText={doc.isNew ? NEW_DOCUMENT_HINT
         : 'أدخل التشغيلات واحدة واحدة: الصنف والتشغيلة والصلاحية والكمية الفعلية ثم OK'} />

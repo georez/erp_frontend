@@ -31,14 +31,14 @@ export const expiryColumn = (field = 'expiryDate') => ({
  *
  * @param nameOf what the button deletes, for its label: the row's product by default
  */
-export const deleteColumn = (readOnly, onDelete, nameOf = (row) => row.productName) => {
+export const deleteColumn = (readOnly, onDelete, nameOf = (row) => row.productName, canDelete = () => true) => {
   if (readOnly) {
     return [];
   }
   return [{
     headerName: '', colId: 'delete', width: 56, resizable: false,
     cellRenderer: ({ data, node }) => {
-      if (node.rowPinned) {
+      if (node.rowPinned || !canDelete(data)) {
         return null;
       }
       return <IconButton size="small" aria-label={`حذف ${nameOf(data)}`} onClick={() => onDelete(data)}>
@@ -51,9 +51,11 @@ export const deleteColumn = (readOnly, onDelete, nameOf = (row) => row.productNa
 /**
  * A grid of the document's rows; a click on a row (not on its buttons or links) edits it, unless they're read only (a
  * posted document's).
+ *
+ * @param rowStyleOf (row) => a row's own style (e.g. greyed), or nothing
  */
 export function LinesGrid({
-  rows, columnDefs, pinnedBottomRowData, readOnly, onEdit, emptyText, minHeight = 160, flex = 1,
+  rows, columnDefs, pinnedBottomRowData, readOnly, onEdit, emptyText, minHeight = 160, flex = 1, rowStyleOf,
 }) {
   const handleRowClicked = ({ data, node, event }) => {
     const clickedAControl = event?.target?.closest?.('button, a');
@@ -76,6 +78,7 @@ export function LinesGrid({
         // cost) is redrawn with the rest of its row
         onRowDataUpdated={({ api }) => api.refreshCells({ force: true })}
         rowStyle={readOnly ? undefined : { cursor: 'pointer' }}
+        getRowStyle={rowStyleOf ? ({ data, node }) => (node.rowPinned ? undefined : rowStyleOf(data)) : undefined}
         defaultColDef={{ sortable: false, resizable: true, wrapHeaderText: true, autoHeaderHeight: true }}
         enableRtl
         enableCellTextSelection
