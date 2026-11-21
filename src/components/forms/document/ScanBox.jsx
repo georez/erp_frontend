@@ -29,7 +29,8 @@ import { checkExpiry, checkSerialNumber, hasErrors } from './entryChecks';
  * Keys are typed by their physical key, so a scanner's code stays Latin in an Arabic layout, and the settings'
  * separator key (e.g. F8) types GS; written straight into the field, as a scanner types faster than the page redraws.
  * A scanner's keys typed with the cursor elsewhere (in the entry row, after a product went into it) are told by their
- * speed and go into the scan field, what the first of them typed where the cursor was taken back.
+ * speed and go into the scan field, what the first of them typed where the cursor was taken back. With several dashboard
+ * windows open, into the scan box of the window in front only.
  */
 
 const EMPTY_PACK = { gtin: '', batchNumber: '', expiry: '', serialNumber: '' };
@@ -44,6 +45,19 @@ const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'
 const valueOf = (element) => (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
   ? element.value
   : null);
+
+/**
+ * Whether a scanner's keys typed outside the scan field are its own: on a form's own page, yes; among dashboard windows,
+ * if it is the window in front's (or, when none is, the keys are typed in its window).
+ */
+function takesScans(field, target) {
+  const ownWindow = field.closest('[data-dashboard-window]');
+  if (!ownWindow) {
+    return true;
+  }
+  const front = document.querySelector('[data-dashboard-window][data-front="true"]');
+  return front ? front === ownWindow : ownWindow.contains(target);
+}
 
 /** Puts a text field's value back, as its own setter would, for React to see the change. */
 function putBack(element, value) {
@@ -102,7 +116,7 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
       const field = scanRef.current;
       const character = scannerCharacter(event, separatorKey);
       if (!field || event.target === field || character === null || event.repeat || event.isComposing
-        || event.target.closest?.('[role="dialog"]')) {
+        || event.target.closest?.('[role="dialog"]') || !takesScans(field, event.target)) {
         burst = null;
         return;
       }

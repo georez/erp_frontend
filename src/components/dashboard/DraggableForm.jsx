@@ -27,7 +27,8 @@ const maximizedBox = () => ({
 /**
  * A dashboard window: dragged by its title bar, resized from its edges, maximized, opened in a browser tab of its own,
  * or closed (which removes it from the URL's openForms). The window in front is the URL's focusedForm. Its form's
- * floating panels (FloatingPanel) go in its floating layer, over its body.
+ * floating panels (FloatingPanel) go in its floating layer, over its body. Marked data-dashboard-window, and data-front
+ * while in front: a scanner's keys go to the scan box of the window in front (ScanBox).
  */
 export default function DraggableForm({
   x = 20, y = 60, width = 900, height = 600,
@@ -95,7 +96,8 @@ export default function DraggableForm({
   >
     {/* A column: the title bar keeps its height, and only the body scrolls */}
     <Paper elevation={3} sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
-      overflow: 'hidden' }} onMouseDown={bringToFront}>
+      overflow: 'hidden' }} onMouseDown={bringToFront}
+      data-dashboard-window={formId} data-front={focusedForm === formId}>
       <Box className="rnd-drag-handle" sx={{ cursor: 'move', backgroundColor: 'primary.light', flexShrink: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0 }}>
           {/* Not brought to the front first: two URL changes at once, and the window is going anyway */}
