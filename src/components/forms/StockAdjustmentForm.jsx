@@ -185,6 +185,10 @@ const cantPost = (lines) => lines.length === 0 || lines.some((line) => line.valu
 const unvaluedLinesText = (lines) => lines.filter((line) => line.value == null)
   .map((line) => `${line.productName} ${line.batchNumber}`).join(' — ');
 
+/** "name batch (balance)" of each batch a full count didn't enter: zeroed when it's posted. */
+const zeroedBatchesText = (lines) => lines.filter((line) => !isEntered(line))
+  .map((line) => `${line.productName} ${line.batchNumber} (${formatAmount(line.balanceQuantity)})`).join(' — ');
+
 /** "name batch: S1، S2" for each line with serials not scanned. */
 const missingSerialsText = (lines) => lines.filter((line) => line.missingSerials.length > 0)
   .map((line) => `${line.productName} ${line.batchNumber}: ${line.missingSerials.join('، ')}`).join(' — ');
@@ -227,6 +231,7 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
   })), [lines]);
   const missingSerials = missingSerialsText(lines);
   const unvaluedLines = isDraft ? unvaluedLinesText(lines) : '';
+  const zeroedBatches = isDraft ? zeroedBatchesText(lines) : '';
   const confirm = useConfirm();
   const productName = products.options.find((option) => option.value === entry.productId)?.label;
   const totals = useMemo(() => totalRow(lines), [lines]);
@@ -264,6 +269,14 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
    */
   const post = async () => {
     if (!await confirmPartlySerialized(confirm, serialRows, 'ترحيل التسوية؟', products.options)) {
+      return;
+    }
+    if (zeroedBatches && !await confirm({
+      title: 'ترحيل التسوية؟',
+      message: `تشغيلات لم تُدخل في الجرد ستُصفَّر وتُسجَّل عجزاً (التشغيلات غير المُدخلة عجز):
+${zeroedBatches}`,
+      confirmLabel: 'ترحيل', color: 'warning',
+    })) {
       return;
     }
     if (missingSerials && !await confirm({
@@ -310,6 +323,9 @@ ${missingSerials}`,
     {missingSerials && <Alert severity={isPosted ? 'info' : 'warning'} sx={{ flexShrink: 0 }}>
       {(isPosted ? 'سيريالات خرجت عجزاً: ' : 'سيريالات في الرصيد لم تُمسح (تُسجَّل عجزاً عند الترحيل): ')
         + missingSerials}
+    </Alert>}
+    {zeroedBatches && <Alert severity="warning" sx={{ flexShrink: 0 }}>
+      {'تشغيلات لم تُدخل في الجرد ستُصفَّر عند الترحيل وتُسجَّل عجزاً: ' + zeroedBatches}
     </Alert>}
     {unvaluedLines && <Alert severity="warning" sx={{ flexShrink: 0 }}>
       {'الترحيل متوقف: ما وجده الجرد في هذه البنود يحتاج خصماً لتقييمه؛ أدخل الخصم في كل منها: ' + unvaluedLines}
