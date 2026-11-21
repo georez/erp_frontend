@@ -10,6 +10,20 @@ export function DocumentWindow({ children }) {
 }
 
 /**
+ * Two columns side by side, sharing the height left (e.g. a step's batches and their serials): each child is a column
+ * of its own rows and grids. A child left empty (nothing to show there) leaves the whole width to the other.
+ */
+export function SideBySide({ children }) {
+  return <Box sx={{
+    flex: 1, minHeight: 0, display: 'flex', gap: 1,
+    '& > *': { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 },
+    '& > :empty': { display: 'none' },
+  }}>
+    {children}
+  </Box>;
+}
+
+/**
  * The form's messages: why the document or the comboboxes' options couldn't be loaded, and what a new document's
  * header lacks for its first line. Why a request failed is a toast (useDocument).
  */

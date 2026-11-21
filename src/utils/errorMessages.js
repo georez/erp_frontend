@@ -151,6 +151,8 @@ export const ERROR_MESSAGES = Object.freeze({
   SERIAL_ON_DOCUMENT: 'السيريال "{serialNumber}" من "{productName}" مُدخل في المستند بالفعل',
   SERIAL_IN_STOCK: 'السيريال "{serialNumber}" من "{productName}" موجود بالفعل في "{warehouseName}"',
   SERIAL_OTHER_BATCH: 'السيريال "{serialNumber}" من "{productName}" تابع للتشغيلة "{batchNumber}"',
+  DATAMATRIX_SERIALS_MISSING:
+    'السطر {line}: الصنف "{productName}" يحمل DataMatrix فلا يتحرك إلا بسيريال لكل وحدة، و{missing} من وحداته بدون سيريال',
   SCANNED_PRODUCT_NOT_ON_DOCUMENT: 'الصنف "{productName}" ليس في الفاتورة',
   SCANNED_LINE_COMPLETE: 'كل وحدات "{productName}" ({quantity}) لها تشغيلاتها: لا مكان لعبوة أخرى',
   SCANNED_LINE_DISCOUNT_UNKNOWN: 'أدخل سطراً للصنف "{productName}" بخصمه أولاً، ثم امسح عبواته',

@@ -11,6 +11,7 @@ import {
   checkBatchNumber, checkExpiry, checkQuantity, checkRequiredDiscount, hasErrors, headerProblem, missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -109,7 +110,7 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
 
   /** Posts once the user confirms bringing in products partly with serials, when there are some. */
   const post = async () => {
-    if (await confirmPartlySerialized(confirm, serialRows, 'ترحيل الرصيد الافتتاحي؟')) {
+    if (await confirmPartlySerialized(confirm, serialRows, 'ترحيل الرصيد الافتتاحي؟', products.options)) {
       doc.sendToDraft('/post', 'POST');
     }
   };
@@ -141,6 +142,15 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
 
   const columnDefs = gridColumns(isPosted, (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'));
 
+  /** A scan's product, and a pack's lot and expiry, into the entry row: to enter its line. */
+  const scannedIntoEntryRow = (productId, pack) => {
+    entryRow.fill({
+      ...EMPTY_ENTRY, productId, batchNumber: pack?.batchNumber ?? '',
+      expiryDate: formatExpiry(pack?.expiryDate),
+    }, pack ? quantityRef : batchRef);
+    return null;
+  };
+
   return <DocumentWindow>
     <HeaderRow>
       <DocumentTitle title={openingBalance ? `رصيد افتتاحي رقم ${openingBalance.id}` : 'رصيد افتتاحي جديد'}
@@ -154,6 +164,10 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
 
     <DocumentAlerts loadError={doc.loadError} optionsError={warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
+
+    {editable && <ScanBox products={products.options} rows={openingBalance ? serialRows : null}
+      onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })}
+      onProduct={scannedIntoEntryRow} />}
 
     {editable && <EntryRow fieldRefs={[productRef, batchRef, expiryRef, quantityRef, discountRef, okRef]}>
       <ProductField productRef={productRef} options={products.options} value={entry.productId}
@@ -176,10 +190,7 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
 
     <SerialsSection rows={serialRows} editable={editable}
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
-      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-      // A scanned pack goes on a draft; before the first line makes one, there is nothing to put it on
-      onScanPiece={openingBalance ? (productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })
-        : undefined} />
+      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
       nextStep={{ onClick: post, disabled: lines.length === 0 }}

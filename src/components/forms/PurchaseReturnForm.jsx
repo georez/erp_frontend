@@ -17,6 +17,7 @@ import {
   checkOptionalDiscount, checkQuantity, hasErrors, headerProblem, missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -274,6 +275,12 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
 
   const columnDefs = gridColumns(isPosted, (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'));
 
+  /** A scan's product into the entry row: to pick its batch and enter its line. */
+  const scannedIntoEntryRow = (productId) => {
+    entryRow.fill({ ...EMPTY_ENTRY, productId }, batchRef);
+    return null;
+  };
+
   return <DocumentWindow>
     <HeaderRow wrap>
       <DocumentTitle title={purchaseReturn ? `مرتجع مشتريات رقم ${purchaseReturn.id}` : 'مرتجع مشتريات جديد'}
@@ -298,6 +305,10 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
 
     <DocumentAlerts loadError={doc.loadError} optionsError={suppliers.error ?? warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
+
+    {editable && <ScanBox products={products.options} rows={purchaseReturn ? serialRows : null}
+      onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
+      onProduct={scannedIntoEntryRow} />}
 
     {editable && <EntryRow fieldRefs={[productRef, batchRef, quantityRef, discountRef, okRef]}>
       <ProductField productRef={productRef} options={productOptions} value={entry.productId}

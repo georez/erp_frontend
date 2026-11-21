@@ -1,15 +1,24 @@
 /*
  * Which of a document's serial rows (SerialsSection's) a scanned pack goes on: a row of a product with the pack's
- * GTIN; when the rows are batches, the one of the pack's lot (upper case, as batches keep it) and expiry month (a month
- * is entered as its first day, and a pack may carry the month's last); and one that takes more serials. A receiving
- * document makes the row itself (scannedProduct only picks the product).
+ * GTIN; when the rows are batches, the one of the pack's lot (upper case, as batches keep it) and expiry, to the day (a
+ * batch entered by its month expires on its first day); and one that takes more serials. A receiving document makes
+ * the row itself (scannedProduct only picks the product).
  */
 
-/** Whether two ISO dates are in the same month; true when either is unknown. */
-const sameMonth = (first, second) => !first || !second || first.slice(0, 7) === second.slice(0, 7);
+import { gtinOf } from './gs1.js';
+
+/** How many serials the row takes: its limit, else its quantity. */
+export const limitOf = (row) => row.limit ?? row.quantity;
+
+/** Whether the row has as many serials as it takes. */
+export const isFull = (row) => row.serials.length >= Number(limitOf(row));
+
+/** Whether two ISO dates are the same day; true when either is unknown. */
+const sameDay = (first, second) => !first || !second || first === second;
 
 /**
- * The row the scan goes on: { row }; { rows } when several may (to choose from); { error } when none.
+ * The row the scan goes on: { row }; { rows } when several may (to choose from); { error } when none, with missing when
+ * the document has no row for it (rather than none with room left).
  *
  * @param {Array<object>} rows       { rowId, productId, productName, batchNumber?, expiryDate?, quantity, limit?,
  *                                   serials }
@@ -20,13 +29,15 @@ const sameMonth = (first, second) => !first || !second || first.slice(0, 7) === 
 export function rowForScan(rows, productIds, { batchNumber, expiryDate }, isFull) {
   const ofProduct = rows.filter((row) => productIds.includes(row.productId));
   if (ofProduct.length === 0) {
-    return { error: 'الصنف ليس في المستند' };
+    return { error: 'الصنف ليس في المستند', missing: true };
   }
   const lot = batchNumber?.toUpperCase();
   const matching = ofProduct.filter((row) => !row.batchNumber
-    || ((!lot || row.batchNumber === lot) && sameMonth(row.expiryDate, expiryDate)));
+    || ((!lot || row.batchNumber === lot) && sameDay(row.expiryDate, expiryDate)));
   if (matching.length === 0) {
-    return { error: `لا يوجد بند للتشغيلة "${batchNumber ?? ''}" بهذه الصلاحية من ${ofProduct[0].productName}` };
+    return {
+      error: `لا يوجد بند للتشغيلة "${batchNumber ?? ''}" بهذه الصلاحية من ${ofProduct[0].productName}`, missing: true,
+    };
   }
   const open = matching.filter((row) => !isFull(row));
   if (open.length === 0) {
@@ -49,6 +60,16 @@ export function scannedProduct(rows, productIds) {
   const onDocument = productIds.filter((productId) => rows.some((row) => row.productId === productId));
   return onDocument.length === 1 ? { productId: onDocument[0] }
     : { error: 'أكثر من صنف بهذا الـ GTIN: أدخل سيريال العبوة يدوياً' };
+}
+
+/**
+ * The products a plain barcode names (useOptions('products')'s options): those whose barcode it is, or whose GTIN (a
+ * carton's GTIN-14, or a pack's EAN-13 padded).
+ */
+export function productsOfBarcode(products, scanned) {
+  const code = scanned.trim();
+  const gtin = gtinOf(code);
+  return products.filter((product) => product.code === code || (gtin !== null && product.gtin === gtin));
 }
 
 /**

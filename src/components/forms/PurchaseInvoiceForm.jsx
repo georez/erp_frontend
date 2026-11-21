@@ -1,7 +1,7 @@
 'use client';
 
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { TextField, Typography } from '@mui/material';
+import { Box, TextField, Typography } from '@mui/material';
 import { Big } from 'bigdecimal.js';
 import { useMemo, useRef } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
@@ -11,13 +11,14 @@ import { DocumentActions, Total } from './document/DocumentActions';
 import {
   DescriptionField, DocumentTitle, documentStatus, HeaderCombobox, HeaderRow,
 } from './document/DocumentHeader';
-import { DocumentAlerts, DocumentWindow, NEW_DOCUMENT_HINT } from './document/DocumentLayout';
+import { DocumentAlerts, DocumentWindow, NEW_DOCUMENT_HINT, SideBySide } from './document/DocumentLayout';
 import { EntryField, EntryRow, ExpiryField, OkButton, ProductField } from './document/EntryFields';
 import {
   checkBatchNumber, checkExpiry, checkQuantity, checkRequiredDiscount, descriptionTooLong, hasErrors, headerProblem,
   missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -170,7 +171,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
 
   /** Posts once the user confirms bringing in products partly with serials, when there are some. */
   const post = async () => {
-    if (await confirmPartlySerialized(confirm, serialRows, 'ترحيل الفاتورة؟')) {
+    if (await confirmPartlySerialized(confirm, serialRows, 'ترحيل الفاتورة؟', products.options)) {
       doc.sendToDraft('/post', 'POST');
     }
   };
@@ -292,6 +293,26 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     isPosted, onDelete: (row) => doc.sendToDraft(`/batches/${row.id}`, 'DELETE'),
   });
 
+  /**
+   * A scan's product into the entry row of the step: the products' (to type its quantity), or the batches' (with a
+   * pack's lot and expiry), for a product of the invoice.
+   */
+  const scannedIntoEntryRow = (productId, pack) => {
+    if (!batchesPhase) {
+      lineRow.fill({ ...EMPTY_LINE, productId }, quantityRef);
+      return null;
+    }
+    if (!lineOfProduct(productId)) {
+      return 'الصنف ليس في الفاتورة';
+    }
+    chooseBatchProduct(productId);
+    batchRow.setEntry((previous) => ({
+      ...previous, batchNumber: pack?.batchNumber ?? '', expiryDate: formatExpiry(pack?.expiryDate),
+    }));
+    (pack ? batchQuantityRef : batchNumberRef).current?.focus();
+    return null;
+  };
+
   return <DocumentWindow>
     <HeaderRow wrap>
       <DocumentTitle title={invoice ? `فاتورة مشتريات رقم ${invoice.id}` : 'فاتورة مشتريات جديدة'} status={status} />
@@ -317,6 +338,10 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     <DocumentAlerts loadError={doc.loadError} optionsError={suppliers.error ?? warehouses.error ?? products.error}
       headerWarning={lineRow.errors.header} />
 
+    {editable && <ScanBox products={products.options} rows={batchesPhase ? serialRows : null}
+      onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })}
+      onProduct={scannedIntoEntryRow} />}
+
     {/* Phase 1, the products: one at a time; Enter moves to the next field */}
     {editable && <EntryRow fieldRefs={[productRef, quantityRef, discountRef, okRef]}>
       <ProductField productRef={productRef} options={products.options} value={lineRow.entry.productId}
@@ -332,27 +357,30 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
         : 'أدخل أصناف الفاتورة: الصنف والكمية والخصم ثم OK؛ ثم انتقل إلى إدخال التشغيلات'} />
 
     {/* Phase 2, their batches, once the products are entered */}
-    {batchesPhase && <>
-      <Typography variant="subtitle2" sx={{ flexShrink: 0 }}>التشغيلات</Typography>
-      {isDraft && <EntryRow fieldRefs={[batchProductRef, batchNumberRef, batchExpiryRef, batchQuantityRef, batchOkRef]}>
-        <ProductField productRef={batchProductRef} options={batchProductOptions} value={batchRow.entry.productId}
-          onChange={chooseBatchProduct} placeholder="صنف من الفاتورة…" error={batchRow.errors.productId} />
-        <EntryField label="التشغيلة" kind="batch" value={batchRow.entry.batchNumber}
-          onChange={setBatchField('batchNumber')} inputRef={batchNumberRef} error={batchRow.errors.batchNumber}
-          minWidth={100} />
-        <ExpiryField value={batchRow.entry.expiryDate} onChange={setBatchField('expiryDate')}
-          inputRef={batchExpiryRef} error={batchRow.errors.expiryDate} />
-        <EntryField label="الكمية" kind="numeric" value={batchRow.entry.quantity} onChange={setBatchField('quantity')}
-          inputRef={batchQuantityRef} error={batchRow.errors.quantity} />
-        <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
-      </EntryRow>}
-      <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={120}
-        emptyText="أدخل تشغيلات كل صنف: الصنف والتشغيلة والصلاحية والكمية ثم OK" />
-      <SerialsSection rows={serialRows} editable={isDraft}
-        onAdd={(batchId, serialNumber) => doc.sendToDraft(`/batches/${batchId}/serials`, 'POST', { serialNumber })}
-        onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-        onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })} />
-    </>}
+    {batchesPhase && <SideBySide>
+      <Box>
+        <Typography variant="subtitle2" sx={{ flexShrink: 0 }}>التشغيلات</Typography>
+        {isDraft && <EntryRow fieldRefs={[batchProductRef, batchNumberRef, batchExpiryRef, batchQuantityRef, batchOkRef]}>
+          <ProductField productRef={batchProductRef} options={batchProductOptions} value={batchRow.entry.productId}
+            onChange={chooseBatchProduct} placeholder="صنف من الفاتورة…" error={batchRow.errors.productId} />
+          <EntryField label="التشغيلة" kind="batch" value={batchRow.entry.batchNumber}
+            onChange={setBatchField('batchNumber')} inputRef={batchNumberRef} error={batchRow.errors.batchNumber}
+            minWidth={100} />
+          <ExpiryField value={batchRow.entry.expiryDate} onChange={setBatchField('expiryDate')}
+            inputRef={batchExpiryRef} error={batchRow.errors.expiryDate} />
+          <EntryField label="الكمية" kind="numeric" value={batchRow.entry.quantity} onChange={setBatchField('quantity')}
+            inputRef={batchQuantityRef} error={batchRow.errors.quantity} />
+          <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
+        </EntryRow>}
+        <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={120}
+          emptyText="أدخل تشغيلات كل صنف: الصنف والتشغيلة والصلاحية والكمية ثم OK" />
+      </Box>
+      <Box>
+        <SerialsSection rows={serialRows} editable={isDraft}
+          onAdd={(batchId, serialNumber) => doc.sendToDraft(`/batches/${batchId}/serials`, 'POST', { serialNumber })}
+          onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
+      </Box>
+    </SideBySide>}
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
       onDeleteDraft={deleteThisDraft} onNew={newInvoice}

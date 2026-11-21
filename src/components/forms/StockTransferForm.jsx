@@ -1,7 +1,7 @@
 'use client';
 
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { Alert, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { Big } from 'bigdecimal.js';
 import useSWR from 'swr';
 import { useMemo, useRef } from 'react';
@@ -12,10 +12,11 @@ import { DocumentActions, Total } from './document/DocumentActions';
 import {
   DescriptionField, DocumentTitle, documentStatus, HeaderCombobox, HeaderRow,
 } from './document/DocumentHeader';
-import { DocumentAlerts, DocumentWindow, NEW_DOCUMENT_HINT } from './document/DocumentLayout';
+import { DocumentAlerts, DocumentWindow, NEW_DOCUMENT_HINT, SideBySide } from './document/DocumentLayout';
 import { BatchPicker, EntryField, EntryRow, OkButton, ProductField } from './document/EntryFields';
 import { checkQuantity, hasErrors, headerProblem, missingProduct } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -355,6 +356,23 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
   const lineColumnDefs = lineColumns({ batchesPhase, isPosted, onDelete: deleteLine });
   const batchColumnDefs = batchColumns({ isPosted, onDelete: deleteBatch });
 
+  /**
+   * A scan's product into the entry row of the step: the products' (to type its quantity), or the batches' (to name a
+   * batch), for a product of the transfer.
+   */
+  const scannedIntoEntryRow = (productId) => {
+    if (!batchesPhase) {
+      lineRow.fill({ ...EMPTY_LINE, productId }, quantityRef);
+      return null;
+    }
+    if (!lineOfProduct(productId)) {
+      return 'الصنف ليس في التحويل';
+    }
+    chooseBatchProduct(productId);
+    batchRef.current?.focus();
+    return null;
+  };
+
   return <DocumentWindow>
     <HeaderRow wrap>
       <DocumentTitle title={transfer ? `تحويل مخزني رقم ${transfer.id}` : 'تحويل مخزني جديد'} status={status} />
@@ -370,6 +388,11 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
 
     <DocumentAlerts loadError={doc.loadError} optionsError={warehouses.error ?? products.error}
       headerWarning={lineRow.errors.header} />
+
+    {editable && <ScanBox products={products.options} rows={isDraft && batchesPhase ? serialRows : null}
+      onAdd={(lineId, serialNumber, scanned) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST',
+        { serialNumber, ...scanned })}
+      onProduct={scannedIntoEntryRow} />}
     {isDraft && shortLines.length > 0 && <Alert severity="warning">
       {`الكمية أكبر من رصيد المخزن المحوَّل منه: ${shortLines.map((line) => line.productName).join('، ')}. `
         + 'قلّل الكمية أو احذف الصنف قبل الترحيل'}
@@ -388,33 +411,36 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
       emptyText={doc.isNew ? NEW_DOCUMENT_HINT : 'أدخل أصناف التحويل: الصنف والكمية ثم OK'} />
 
     {/* Phase 2, optional: batches named for the products' units */}
-    {showsBatches && <>
-      <Typography variant="subtitle2" sx={{ flexShrink: 0 }}>
-        {isPosted ? 'التشغيلات المحوَّلة' : 'التشغيلات'}
-      </Typography>
-      {isDraft && <EntryRow fieldRefs={[batchProductRef, batchRef, batchQuantityRef, batchOkRef]}>
-        <ProductField productRef={batchProductRef} options={batchProductOptions} value={batchRow.entry.productId}
-          onChange={chooseBatchProduct} placeholder="صنف من التحويل…" error={batchRow.errors.productId} />
-        <BatchPicker options={batchOptions} value={batchRow.entry.batch} inputRef={batchRef}
-          error={batchRow.errors.batch} loading={batchesLoading} loadError={batchOptionsError} availableLabel="الرصيد"
-          onChange={chooseBatch}
-          noOptionsText={batchRow.entry.productId == null ? 'اختر الصنف أولاً' : 'لا توجد تشغيلات لهذا الصنف في المخزن'} />
-        <EntryField label="الكمية" kind="numeric" value={batchRow.entry.quantity}
-          onChange={(quantity) => batchRow.setEntry((previous) => ({ ...previous, quantity, quantityFilled: false }))}
-          inputRef={batchQuantityRef} error={batchRow.errors.quantity} />
-        <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
-      </EntryRow>}
-      <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={100}
-        emptyText={`حدّد تشغيلات ما تريد من الأصناف ثم OK؛ تُختار تشغيلات الباقي عند الترحيل (${AUTOMATIC_BATCHES})`} />
-      <SerialsSection rows={serialRows} editable={isDraft && batchesPhase}
-        onAdd={(lineId, serialNumber, scanned) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST',
-          { serialNumber, ...scanned })}
-        onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-        actions={<Button size="small" variant="outlined" sx={{ py: 0.25 }}
-          onClick={() => doc.sendToDraft('/automatic-serials', 'POST')}>
-          تعبئة السيريالات تلقائياً
-        </Button>} />
-    </>}
+    {showsBatches && <SideBySide>
+      <Box>
+        <Typography variant="subtitle2" sx={{ flexShrink: 0 }}>
+          {isPosted ? 'التشغيلات المحوَّلة' : 'التشغيلات'}
+        </Typography>
+        {isDraft && <EntryRow fieldRefs={[batchProductRef, batchRef, batchQuantityRef, batchOkRef]}>
+          <ProductField productRef={batchProductRef} options={batchProductOptions} value={batchRow.entry.productId}
+            onChange={chooseBatchProduct} placeholder="صنف من التحويل…" error={batchRow.errors.productId} />
+          <BatchPicker options={batchOptions} value={batchRow.entry.batch} inputRef={batchRef}
+            error={batchRow.errors.batch} loading={batchesLoading} loadError={batchOptionsError} availableLabel="الرصيد"
+            onChange={chooseBatch}
+            noOptionsText={batchRow.entry.productId == null ? 'اختر الصنف أولاً' : 'لا توجد تشغيلات لهذا الصنف في المخزن'} />
+          <EntryField label="الكمية" kind="numeric" value={batchRow.entry.quantity}
+            onChange={(quantity) => batchRow.setEntry((previous) => ({ ...previous, quantity, quantityFilled: false }))}
+            inputRef={batchQuantityRef} error={batchRow.errors.quantity} />
+          <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
+        </EntryRow>}
+        <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={100}
+          emptyText={`حدّد تشغيلات ما تريد من الأصناف ثم OK؛ تُختار تشغيلات الباقي عند الترحيل (${AUTOMATIC_BATCHES})`} />
+      </Box>
+      <Box>
+        <SerialsSection rows={serialRows} editable={isDraft && batchesPhase}
+          onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
+          onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
+          actions={<Button size="small" variant="outlined" sx={{ py: 0.25 }}
+            onClick={() => doc.sendToDraft('/automatic-serials', 'POST')}>
+            تعبئة السيريالات تلقائياً
+          </Button>} />
+      </Box>
+    </SideBySide>}
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
       otherSteps={otherSteps} onDeleteDraft={deleteThisDraft} onNew={newTransfer}

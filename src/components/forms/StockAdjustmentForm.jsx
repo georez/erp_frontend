@@ -15,6 +15,7 @@ import {
   checkBatchNumber, checkCountedQuantity, checkExpiry, checkOptionalDiscount, hasErrors, headerProblem, missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -96,8 +97,11 @@ const entryFromBatch = (productId, batch) => ({
   discountPercent: '',
 });
 
-/** A line whose cost is the average cost: a loss, which always goes at it. */
-const isLoss = (line) => Big(line.difference).signum() < 0;
+/**
+ * A line whose cost is the average cost: a loss, which always goes at it, or one without a discount typed, whose serials
+ * found come in at it.
+ */
+const isAtAverage = (line) => Big(line.difference).signum() < 0 || line.discountPercent == null;
 
 /** The difference's column: +gain in green, -loss in red. */
 const differenceColumn = {
@@ -118,11 +122,11 @@ const costDiscountColumn = {
   field: 'costDiscountPercent', headerName: 'الخصم %', flex: 0.8, minWidth: 80,
   valueFormatter: ({ value }) => formatAmount(value),
   cellStyle: ({ data, node }) => {
-    const greyed = !node.rowPinned && isLoss(data);
+    const greyed = !node.rowPinned && isAtAverage(data);
     return greyed ? { ...NUMBER_CELL, color: '#757575', fontStyle: 'italic' } : NUMBER_CELL;
   },
   tooltipValueGetter: ({ data, node }) => {
-    const isAverage = !node.rowPinned && isLoss(data) && data.costDiscountPercent != null;
+    const isAverage = !node.rowPinned && isAtAverage(data) && data.costDiscountPercent != null;
     return isAverage ? 'خصم متوسط التكلفة' : undefined;
   },
 };
@@ -167,6 +171,10 @@ const cantPost = (lines) => lines.length === 0 || lines.some((line) => line.valu
   || lines.every((line) => Big(line.difference).signum() === 0 && line.missingSerials.length === 0
     && line.serials.length === 0);
 
+/** "name batch" of each line posting can't value yet: what it finds needs a discount (أدخل الخصم). */
+const unvaluedLinesText = (lines) => lines.filter((line) => line.value == null)
+  .map((line) => `${line.productName} ${line.batchNumber}`).join(' — ');
+
 /** "name batch: S1، S2" for each line with serials not scanned. */
 const missingSerialsText = (lines) => lines.filter((line) => line.missingSerials.length > 0)
   .map((line) => `${line.productName} ${line.batchNumber}: ${line.missingSerials.join('، ')}`).join(' — ');
@@ -208,6 +216,7 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
     ...line, rowId: line.id, quantity: line.countedQuantity,
   })), [lines]);
   const missingSerials = missingSerialsText(lines);
+  const unvaluedLines = isDraft ? unvaluedLinesText(lines) : '';
   const confirm = useConfirm();
   const productName = products.options.find((option) => option.value === entry.productId)?.label;
   const totals = useMemo(() => totalRow(lines), [lines]);
@@ -244,7 +253,7 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
    * scanned, when there are some.
    */
   const post = async () => {
-    if (!await confirmPartlySerialized(confirm, serialRows, 'ترحيل التسوية؟')) {
+    if (!await confirmPartlySerialized(confirm, serialRows, 'ترحيل التسوية؟', products.options)) {
       return;
     }
     if (missingSerials && !await confirm({
@@ -255,6 +264,15 @@ ${missingSerials}`,
       return;
     }
     doc.sendToDraft('/post', 'POST');
+  };
+
+  /** A scan's product, and a pack's lot and expiry, into the entry row: to enter its line. */
+  const scannedIntoEntryRow = (productId, pack) => {
+    entryRow.fill({
+      ...EMPTY_ENTRY, productId, batchNumber: pack?.batchNumber ?? '',
+      expiryDate: formatExpiry(pack?.expiryDate),
+    }, pack ? countedRef : batchRef);
+    return null;
   };
 
   return <DocumentWindow>
@@ -272,9 +290,16 @@ ${missingSerials}`,
 
     <DocumentAlerts loadError={doc.loadError} optionsError={warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
+
+    {editable && <ScanBox products={products.options} rows={adjustment ? serialRows : null}
+      onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })}
+      onProduct={scannedIntoEntryRow} />}
     {missingSerials && <Alert severity={isPosted ? 'info' : 'warning'} sx={{ flexShrink: 0 }}>
       {(isPosted ? 'سيريالات خرجت عجزاً: ' : 'سيريالات في الرصيد لم تُمسح (تُسجَّل عجزاً عند الترحيل): ')
         + missingSerials}
+    </Alert>}
+    {unvaluedLines && <Alert severity="warning" sx={{ flexShrink: 0 }}>
+      {'الترحيل متوقف: ما وجده الجرد في هذه البنود يحتاج خصماً لتقييمه؛ أدخل الخصم في كل منها: ' + unvaluedLines}
     </Alert>}
 
     {editable && <EntryRow fieldRefs={[productRef, batchRef, expiryRef, countedRef, discountRef, okRef]}>
@@ -305,10 +330,7 @@ ${missingSerials}`,
 
     <SerialsSection rows={serialRows} editable={editable}
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
-      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-      // A scanned pack goes on a draft; before the first line makes one, there is nothing to put it on
-      onScanPiece={adjustment ? (productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })
-        : undefined} />
+      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
       nextStep={{ onClick: post, disabled: cantPost(lines) }}

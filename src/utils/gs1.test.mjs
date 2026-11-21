@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROUP_SEPARATOR as GS, gtinOf, isSeparatorKey, parseDataMatrix, scannedCharacter } from './gs1.js';
+import {
+  GROUP_SEPARATOR as GS, gtinOf, isPlainBarcode, isSeparatorKey, parseDataMatrix, scannedCharacter,
+} from './gs1.js';
 
 const PACK = { gtin: '06221025101853', expiryDate: '2027-05-31', batchNumber: 'LOT42', serialNumber: 'SN0001' };
 
@@ -36,6 +38,14 @@ test('what can\'t be read is an error', () => {
   // A missing separator leaves a lot too long to be one
   assert.match(parseDataMatrix('010622102510185310LOT4221SN0001172705310000').error, /فاصل المجموعات/);
   assert.match(parseDataMatrix('17270531').error, /لا يحمل GTIN/);
+});
+
+test('a plain barcode is digits only, at most 14; a DataMatrix is longer or carries letters', () => {
+  assert.equal(isPlainBarcode('6221025107404'), true);
+  assert.equal(isPlainBarcode(' 06221025107404 '), true, 'a carton\'s GTIN-14');
+  assert.equal(isPlainBarcode(`010622102510740421S1${GS}17311001`), false);
+  assert.equal(isPlainBarcode('01062210251074041731100110OMR2610'), false);
+  assert.equal(isPlainBarcode('(01)06221025107404(21)S1'), false);
 });
 
 test('a GTIN typed is kept as 14 digits', () => {

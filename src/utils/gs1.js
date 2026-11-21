@@ -138,6 +138,12 @@ export function parseDataMatrix(scanned, separatorCharacter = null) {
   };
 }
 
+/**
+ * Whether a scan is a plain barcode (an EAN-13, a UPC, a GTIN-14 on a carton): digits only, at most 14, where a
+ * DataMatrix carries element strings.
+ */
+export const isPlainBarcode = (scanned) => /^\d{1,14}$/.test(scanned.trim());
+
 /** A GTIN as its 14 digits (a shorter one padded with zeros in front, as products keep it); null when not digits. */
 export function gtinOf(text) {
   const digits = (text ?? '').trim();

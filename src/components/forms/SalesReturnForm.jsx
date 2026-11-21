@@ -20,6 +20,7 @@ import {
   missingProduct, underMinimumQuestion,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
@@ -303,7 +304,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
 
   /** Posts once the user confirms bringing back products partly with serials, when there are some. */
   const postReturn = async () => {
-    if (!await confirmPartlySerialized(confirm, serialRows, 'ترحيل المرتجع؟')) {
+    if (!await confirmPartlySerialized(confirm, serialRows, 'ترحيل المرتجع؟', products.options)) {
       return;
     }
     await doc.sendToDraft('/post', 'POST');
@@ -318,6 +319,15 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
   const fieldRefs = againstInvoice
     ? [productRef, batchRef, quantityRef, okRef]
     : [productRef, batchRef, expiryRef, quantityRef, discountRef, costDiscountRef, okRef];
+
+  /** A scan's product, and a pack's lot and expiry, into the entry row: to enter its line. */
+  const scannedIntoEntryRow = (productId, pack) => {
+    entryRow.fill({
+      ...EMPTY_ENTRY, productId, batchNumber: pack?.batchNumber ?? '',
+      expiryDate: formatExpiry(pack?.expiryDate),
+    }, batchRef);
+    return null;
+  };
 
   return <DocumentWindow>
     <HeaderRow wrap>
@@ -339,6 +349,10 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
 
     <DocumentAlerts loadError={doc.loadError} optionsError={customers.error ?? warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
+
+    {editable && <ScanBox products={products.options} rows={salesReturn ? serialRows : null}
+      onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })}
+      onProduct={scannedIntoEntryRow} />}
 
     {editable && <EntryRow fieldRefs={fieldRefs}>
       <ProductField productRef={productRef} options={productOptions} value={entry.productId}
@@ -375,10 +389,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
 
     <SerialsSection rows={serialRows} editable={editable}
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
-      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-      // A scanned pack goes on a draft; before the first line makes one, there is nothing to put it on
-      onScanPiece={salesReturn ? (productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })
-        : undefined} />
+      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
       nextStep={{ onClick: postReturn, disabled: !hasLines || salesReturn?.stockValue == null }}

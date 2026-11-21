@@ -129,6 +129,7 @@ const BACKEND_CODES = {
   SERIAL_ON_DOCUMENT: ['productName', 'serialNumber'],
   SERIAL_IN_STOCK: ['productName', 'serialNumber', 'warehouseName'],
   SERIAL_OTHER_BATCH: ['productName', 'serialNumber', 'batchNumber'],
+  DATAMATRIX_SERIALS_MISSING: ['line', 'productName', 'missing'],
   SCANNED_PRODUCT_NOT_ON_DOCUMENT: ['productName'],
   SCANNED_LINE_COMPLETE: ['productName', 'quantity'],
   SCANNED_LINE_DISCOUNT_UNKNOWN: ['productName'],
