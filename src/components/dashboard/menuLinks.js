@@ -98,6 +98,22 @@ export const MENU_MODULES = [
     ],
   },
   {
+    title: 'الفاكسات',
+    links: [
+      pageLink('استيراد فاكس', 'fax', ['POST /api/faxes']),
+      reportLink('تقرير الفاكسات', 'faxesReport'),
+      formLink('ادخال أكواد أصناف الموردين', 'supplier_products'),
+      reportLink('تقرير أكواد أصناف الموردين', 'supplierProductsReport'),
+      reportLink('أكواد موردين غير مربوطة', 'unmatchedSupplierProductsReport'),
+      pageLink('مهام الشراء وإعداداتها', 'reorder-jobs', ['GET /api/reorder']),
+      reportLink('الحد الأدنى والأقصى للأصناف', 'productStockLevelsReport'),
+      reportLink('بيانات شراء الأصناف', 'productPurchasingReport'),
+      pageLink('قواعد الشراء', 'purchase-rules', ['GET /api/purchase-rules']),
+      pageLink('اقتراح الشراء', 'purchase-suggestion', ['POST /api/purchase-suggestions/calculate']),
+      reportLink('تقرير النواقص', 'shortagesReport'),
+    ],
+  },
+  {
     title: 'المبيعات',
     links: [
       documentLink('فاتورة مبيعات', 'sales-invoice', '/api/sales-invoices'),

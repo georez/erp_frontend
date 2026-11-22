@@ -1,0 +1,198 @@
+'use client';
+
+import {
+  Alert, Box, Button, Checkbox, FormControl, FormControlLabel, FormLabel, Paper, Radio, RadioGroup, Stack, Table,
+  TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+} from '@mui/material';
+import useSWR from 'swr';
+import { useContext, useState } from 'react';
+import { AuthContext } from '@/components/AuthProvider';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { toAsciiDigits } from '@/utils/decimals';
+import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
+import { sendOrShowError } from '@/utils/sendOrShowError';
+
+const API = '/api/purchase-rules';
+const LEVELS = { MIN: 'الحد الأدنى', MAX: 'الحد الأقصى' };
+const EMPTY_RULE = {
+  id: null, scarce: false, vital: false, neverBought: false, differenceFrom: '', differenceTo: '', level: 'MIN',
+  factor: '1',
+};
+
+/** A number shown left to right, so a minus sign stays in front. */
+const LtrNumber = ({ value }) => <bdi dir="ltr">{value}</bdi>;
+
+/** A rule's range in words: from (included) up to (not included), an empty end open. */
+function RangeText({ rule }) {
+  if (rule.neverBought) {
+    return 'لم يُشترَ من قبل';
+  }
+  const { differenceFrom: from, differenceTo: to } = rule;
+  if (from == null && to == null) {
+    return 'أي فرق';
+  }
+  if (from == null) {
+    return <>أقل من <LtrNumber value={to} /></>;
+  }
+  if (to == null) {
+    return <>من <LtrNumber value={from} /> فأكثر</>;
+  }
+  return <>من <LtrNumber value={from} /> إلى أقل من <LtrNumber value={to} /></>;
+}
+
+const yesNo = (value) => (value ? 'نعم' : 'لا');
+
+/**
+ * The purchase rules (/api/purchase-rules): for each scarcity and vitality, how much to buy given the difference between
+ * the best fax discount and the product's purchase discount. A rule is added or changed in the box above the list.
+ */
+export default function PurchaseRulesForm() {
+  const { csrfFetch } = useContext(AuthContext);
+  const confirm = useConfirm();
+  const { data: rules, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
+  // The rule being added or changed; none while the box is closed
+  const [editing, setEditing] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [sending, setSending] = useState(false);
+
+  /** Sends a request whose answer is the rules; false when it's refused or fails. */
+  const send = async (url, options) => {
+    setErrorMessage(null);
+    setSending(true);
+    try {
+      const response = await sendOrShowError(() => csrfFetch(url, options), setErrorMessage);
+      if (!response) {
+        return false;
+      }
+      if (!response.ok) {
+        setErrorMessage(await readErrorMessage(response));
+        return false;
+      }
+      await mutate(await response.json(), { revalidate: false });
+      return true;
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const save = async () => {
+    const body = {
+      ...editing,
+      differenceFrom: editing.differenceFrom === '' ? null : editing.differenceFrom,
+      differenceTo: editing.differenceTo === '' ? null : editing.differenceTo,
+    };
+    const saved = await send(editing.id == null ? API : `${API}/${editing.id}`, {
+      method: editing.id == null ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (saved) {
+      setEditing(null);
+    }
+  };
+
+  const remove = async (rule) => {
+    if (await confirm({ title: `حذف القاعدة رقم ${rule.id}؟`, confirmLabel: 'حذف', color: 'error' })) {
+      await send(`${API}/${rule.id}`, { method: 'DELETE' });
+    }
+  };
+
+  const edit = (rule) => {
+    setErrorMessage(null);
+    setEditing({ ...rule, differenceFrom: rule.differenceFrom ?? '', differenceTo: rule.differenceTo ?? '' });
+  };
+
+  return <Box sx={{ height: '100%', overflow: 'auto', p: 2, boxSizing: 'border-box' }}>
+    <Stack spacing={2} sx={{ maxWidth: 1000 }}>
+      <Typography variant="h6">قواعد الشراء</Typography>
+      <Alert severity="info">
+        لكل صنف في الفاكسات المختارة: الفرق = أعلى خصم له في الفاكسات − خصم شرائه (أعلى خصم في مدة مهمة أعلى خصم شراء، وإلا
+        آخر خصم). تنطبق القاعدة التي لها نفس ندرة الصنف وحيويته ويقع الفرق في مداها؛ والصنف الذي لم يُشترَ من قبل تنطبق
+        عليه قاعدة «لم يُشترَ من قبل». الكمية المستهدفة = المعامل × الحد الأدنى أو الأقصى (مقربة لأعلى)، ويُشترى منها ما
+        ينقص عن الرصيد المتاح. إذا لم تنطبق قاعدة فلا يُشترى شيء.
+      </Alert>
+      {loadError && <Alert severity="error">{loadError.message}</Alert>}
+      {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
+
+      {editing
+        ? <RuleEditor rule={editing} onChange={setEditing} sending={sending} onSave={save}
+          onCancel={() => {
+            setEditing(null);
+            setErrorMessage(null);
+          }} />
+        : <Box><Button variant="contained" onClick={() => edit(EMPTY_RULE)}>إضافة قاعدة</Button></Box>}
+
+      {rules && (rules.length === 0
+        ? <Typography color="text.secondary">لا توجد قواعد بعد: لن يُقترح شراء أي صنف.</Typography>
+        : <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>رقم</TableCell>
+              <TableCell>نادر</TableCell>
+              <TableCell>حيوي</TableCell>
+              <TableCell>الفرق (نقاط مئوية)</TableCell>
+              <TableCell>الكمية المستهدفة</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rules.map((rule) => <TableRow key={rule.id} selected={editing?.id === rule.id}>
+              <TableCell>{rule.id}</TableCell>
+              <TableCell>{yesNo(rule.scarce)}</TableCell>
+              <TableCell>{yesNo(rule.vital)}</TableCell>
+              <TableCell><RangeText rule={rule} /></TableCell>
+              <TableCell><LtrNumber value={rule.factor} /> × {LEVELS[rule.level]}</TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                <Button size="small" disabled={sending} onClick={() => edit(rule)}>تعديل</Button>
+                <Button size="small" color="error" disabled={sending} onClick={() => remove(rule)}>حذف</Button>
+              </TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>)}
+    </Stack>
+  </Box>;
+}
+
+function RuleEditor({ rule, onChange, sending, onSave, onCancel }) {
+  const change = (changes) => onChange({ ...rule, ...changes });
+  const numberField = (name, label, helperText) => <TextField size="small" label={label} value={rule[name]}
+    disabled={rule.neverBought} helperText={helperText} sx={{ width: 190 }}
+    slotProps={{ htmlInput: { dir: 'ltr', inputMode: 'decimal' } }}
+    onChange={(event) => change({ [name]: toAsciiDigits(event.target.value).trim() })} />;
+
+  return <Paper variant="outlined" sx={{ p: 2 }}>
+    <Stack spacing={2}>
+      <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
+        {rule.id == null ? 'قاعدة جديدة' : `تعديل القاعدة رقم ${rule.id}`}
+      </Typography>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        <FormControlLabel label="نادر" control={<Checkbox checked={rule.scarce}
+          onChange={(event) => change({ scarce: event.target.checked })} />} />
+        <FormControlLabel label="حيوي" control={<Checkbox checked={rule.vital}
+          onChange={(event) => change({ vital: event.target.checked })} />} />
+        <FormControlLabel label="لم يُشترَ من قبل (بلا فرق)" control={<Checkbox checked={rule.neverBought}
+          onChange={(event) => change({ neverBought: event.target.checked })} />} />
+      </Stack>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {numberField('differenceFrom', 'الفرق من (شاملاً)', 'فارغ: بلا حد أدنى')}
+        {numberField('differenceTo', 'إلى أقل من', 'فارغ: بلا حد أعلى')}
+        <TextField size="small" label="المعامل" value={rule.factor} sx={{ width: 120 }}
+          helperText="0: لا يُشترى"
+          slotProps={{ htmlInput: { dir: 'ltr', inputMode: 'decimal' } }}
+          onChange={(event) => change({ factor: toAsciiDigits(event.target.value).trim() })} />
+        <FormControl>
+          <FormLabel id="rule-level">× الحد</FormLabel>
+          <RadioGroup row aria-labelledby="rule-level" value={rule.level}
+            onChange={(event) => change({ level: event.target.value })}>
+            {Object.entries(LEVELS).map(([value, label]) =>
+              <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={label} />)}
+          </RadioGroup>
+        </FormControl>
+      </Stack>
+      <Stack direction="row" spacing={1}>
+        <Button variant="contained" disabled={sending} onClick={onSave}>حفظ</Button>
+        <Button disabled={sending} onClick={onCancel}>إلغاء</Button>
+      </Stack>
+    </Stack>
+  </Paper>;
+}

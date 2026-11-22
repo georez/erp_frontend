@@ -18,6 +18,10 @@ import SalesReturnForm from '@/components/forms/SalesReturnForm';
 import StockTransferForm from '@/components/forms/StockTransferForm';
 import SettingsForm from '@/components/forms/SettingsForm';
 import YearClosingForm from '@/components/forms/YearClosingForm';
+import FaxForm from '@/components/forms/FaxForm';
+import ReorderJobsForm from '@/components/forms/ReorderJobsForm';
+import PurchaseRulesForm from '@/components/forms/PurchaseRulesForm';
+import PurchaseSuggestionForm from '@/components/forms/PurchaseSuggestionForm';
 import UsersPage from '@/components/users/UsersPage';
 import RolesPage from '@/components/users/RolesPage';
 
@@ -48,6 +52,10 @@ const urlToComponentMap = {
   '/dashboard/stock-transfer': (props) => <StockTransferForm {...props} />,
   '/dashboard/settings': (props) => <SettingsForm {...props} />,
   '/dashboard/year-closing': (props) => <YearClosingForm {...props} />,
+  '/dashboard/fax': (props) => <FaxForm {...props} />,
+  '/dashboard/reorder-jobs': (props) => <ReorderJobsForm {...props} />,
+  '/dashboard/purchase-rules': (props) => <PurchaseRulesForm {...props} />,
+  '/dashboard/purchase-suggestion': (props) => <PurchaseSuggestionForm {...props} />,
   '/dashboard/users': (props) => <UsersPage {...props} />,
   '/dashboard/roles': (props) => <RolesPage {...props} />,
 };

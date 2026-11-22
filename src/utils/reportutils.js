@@ -440,6 +440,7 @@ const DOCUMENT_PAGES = Object.freeze({
   'stock-transfer': { idParam: 'transferId', title: 'تحويل مخزني' },
   'year-closing': { idParam: 'year', title: 'إقفال السنة' },
   'journal-entry': { idParam: 'entryId', title: 'قيد يومية' },
+  fax: { idParam: 'faxId', title: 'فاكس' },
 });
 
 /** The document page's settings, or null for a name this frontend has no page for. */

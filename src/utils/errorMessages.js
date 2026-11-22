@@ -21,6 +21,8 @@ export const ERROR_MESSAGES = Object.freeze({
   FIELD_VALUE_TAKEN: 'القيمة المدخلة في "{field}" موجودة في سجل آخر',
   FIELD_TOO_LONG: 'النص في الحقل "{field}" أطول من المسموح (الحد الأقصى {maxLength} حرف)',
   FIELD_INVALID_CHOICE: 'اختيار غير صحيح في الحقل "{field}"',
+  FAX_COLUMN_REPEATED:
+    'العمود {column} محدد للحقلين "{otherField}" و"{field}"؛ لكل حقل في الفاكس عمود مختلف (الحقل الفارغ يأخذ عموده الافتراضي)',
   INVALID_ID: 'رقم سجل غير صحيح: {id}',
   RECORD_NOT_FOUND: 'السجل رقم {id} غير موجود',
   RECORD_IN_USE: 'لا يمكن حذف السجل رقم {id} لأنه مستخدم في سجلات أخرى',
@@ -256,6 +258,33 @@ export const ERROR_MESSAGES = Object.freeze({
   STOCK_TRANSFER_STOCK_INSUFFICIENT: 'رصيد "{productName}" في المخزن المحوَّل منه {available} فقط',
   STOCK_TRANSFER_BATCH_INSUFFICIENT: 'رصيد التشغيلة "{batchNumber}" للصنف "{productName}" في المخزن المحوَّل منه {available} فقط',
   STOCK_TRANSFER_BATCHES_OVER_QUANTITY: 'تشغيلات "{productName}" مجموعها {batched}، أكثر من الكمية {quantity}',
+
+  // --- faxes: row and column are the Excel cell's, field what it holds ---
+  FAX_NOT_FOUND: 'الفاكس رقم {faxId} غير موجود',
+  FAX_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في الفاكس',
+  FAX_FILE_TOO_LARGE: 'ملف الفاكس أكبر من المسموح (الحد الأقصى {maxMegabytes} ميجابايت)',
+  FAX_FILE_INVALID: 'الملف ليس ملف Excel يمكن قراءته (xlsx أو xls، بلا كلمة مرور)',
+  FAX_EMPTY: 'لا توجد أصناف في الفاكس من الصف {firstRow}؛ راجع أعمدة الفاكس وأول صف بيانات في ادخال الموردين',
+  FAX_CELL_INVALID: 'الصف {row}، العمود {column} ({field}): قيمة غير صحيحة؛ راجع الملف أو أعمدة الفاكس للمورد',
+  FAX_CELL_TOO_LONG: 'الصف {row}، العمود {column} ({field}): النص أطول من {maxLength} حرف',
+  FAX_PRODUCT_ALREADY_MATCHED: 'الصنف "{productName}" مربوط بكود آخر لنفس المورد ({code})؛ لكل صنف كود واحد عند المورد',
+
+  // --- reorder jobs ---
+  REORDER_MAX_BELOW_MIN: 'معامل الحد الأقصى أقل من معامل الحد الأدنى',
+  REORDER_JOB_RUNNING: 'مهام الشراء تعمل الآن؛ انتظر حتى تنتهي ثم أعد المحاولة',
+
+  // --- purchase rules and suggestions ---
+  PURCHASE_RULE_NOT_FOUND: 'القاعدة رقم {ruleId} غير موجودة',
+  PURCHASE_RULE_RANGE_INVALID: 'بداية مدى الفرق يجب أن تكون أقل من نهايته',
+  // The range's ends isolated left to right (\u2066…\u2069), so a minus sign stays in front of its number
+  PURCHASE_RULE_OVERLAPS:
+    'المدى يتداخل مع القاعدة رقم {ruleId} (من \u2066{from}\u2069 إلى أقل من \u2066{to}\u2069) لنفس الندرة والحيوية',
+  PURCHASE_RULE_NEVER_BOUGHT_TAKEN: 'لنفس الندرة والحيوية قاعدة للأصناف التي لم تُشترَ من قبل (رقم {ruleId})',
+  PURCHASE_SUGGESTION_NO_FAXES: 'اختر فاكساً واحداً على الأقل',
+  PURCHASE_SUGGESTION_NO_LINES: 'اختر صنفاً واحداً على الأقل',
+  PURCHASE_SUGGESTION_WAREHOUSE_REQUIRED: 'اختر المخزن الذي تدخله البضاعة',
+  PURCHASE_SUGGESTION_LINE_UNMATCHED: 'كود المورد {code} غير مربوط بصنف',
+  PURCHASE_SUGGESTION_PRODUCT_REPEATED: 'الصنف "{productName}" مختار مرتين من "{supplierName}"؛ فاتورة المشتريات تأخذ الصنف مرة واحدة',
 
   // --- settings ---
   LOGO_TOO_LARGE: 'الشعار أكبر من المسموح (الحد الأقصى {maxKilobytes} كيلوبايت)',
