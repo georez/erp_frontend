@@ -280,6 +280,7 @@ export const ERROR_MESSAGES = Object.freeze({
   PURCHASE_RULE_OVERLAPS:
     'المدى يتداخل مع القاعدة رقم {ruleId} (من \u2066{from}\u2069 إلى أقل من \u2066{to}\u2069) لنفس الندرة والحيوية',
   PURCHASE_RULE_NEVER_BOUGHT_TAKEN: 'لنفس الندرة والحيوية قاعدة للأصناف التي لم تُشترَ من قبل (رقم {ruleId})',
+  PURCHASE_RULES_INCOMPLETE: 'قواعد الشراء لا تغطي {count} حالة؛ أكملها في صفحة قواعد الشراء أولاً',
   PURCHASE_SUGGESTION_NO_FAXES: 'اختر فاكساً واحداً على الأقل',
   PURCHASE_SUGGESTION_NO_LINES: 'اختر صنفاً واحداً على الأقل',
   PURCHASE_SUGGESTION_WAREHOUSE_REQUIRED: 'اختر المخزن الذي تدخله البضاعة',

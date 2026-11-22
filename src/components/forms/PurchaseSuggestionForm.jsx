@@ -285,6 +285,7 @@ function SupplierLines({ lines, kept, keep }) {
         <TableCell>القاعدة</TableCell>
         <TableCell>المستهدف</TableCell>
         <TableCell>المتاح</TableCell>
+        <TableCell>في مسودات المشتريات</TableCell>
         <TableCell>الكمية</TableCell>
       </TableRow>
     </TableHead>
@@ -318,6 +319,7 @@ function SupplierLines({ lines, kept, keep }) {
         </TableCell>
         <TableCell sx={NUMBER_CELL}><Ltr>{line.target}</Ltr></TableCell>
         <TableCell sx={NUMBER_CELL}><Ltr>{line.freeStock}</Ltr></TableCell>
+        <TableCell sx={NUMBER_CELL}><Ltr>{line.orderedQuantity}</Ltr></TableCell>
         <TableCell>
           <TextField size="small" value={kept[line.faxLineId].quantity} sx={{ width: 90 }}
             disabled={!kept[line.faxLineId].ticked}
@@ -329,19 +331,25 @@ function SupplierLines({ lines, kept, keep }) {
   </Table>;
 }
 
-/** The products under their minimum that none of the chosen faxes offers. */
+/**
+ * The products whose expected stock (free + on purchase drafts) is under their maximum that none of the chosen faxes
+ * offers, as the shortages report lists them.
+ */
 function NotOffered({ products }) {
   return <Paper variant="outlined" sx={{ p: 1 }}>
     <Typography variant="subtitle2" sx={{ fontWeight: 'bold', mb: 1 }}>
-      أصناف تحت الحد الأدنى لا تعرضها الفاكسات المختارة ({products.length})
+      نواقص لا تعرضها الفاكسات المختارة ({products.length})
     </Typography>
     <Table size="small">
       <TableHead>
         <TableRow>
           <TableCell>الصنف</TableCell>
           <TableCell>المتاح</TableCell>
+          <TableCell>في مسودات المشتريات</TableCell>
+          <TableCell>المتاح + المطلوب</TableCell>
           <TableCell>الحد الأدنى</TableCell>
           <TableCell>الحد الأقصى</TableCell>
+          <TableCell>تحت الحد الأدنى</TableCell>
           <TableCell>نادر / حيوي</TableCell>
         </TableRow>
       </TableHead>
@@ -349,8 +357,11 @@ function NotOffered({ products }) {
         {products.map((product) => <TableRow key={product.productId}>
           <TableCell>{product.productName}</TableCell>
           <TableCell sx={NUMBER_CELL}><Ltr>{product.freeStock}</Ltr></TableCell>
+          <TableCell sx={NUMBER_CELL}><Ltr>{product.orderedQuantity}</Ltr></TableCell>
+          <TableCell sx={NUMBER_CELL}><Ltr>{product.expectedStock}</Ltr></TableCell>
           <TableCell sx={NUMBER_CELL}><Ltr>{product.minQuantity}</Ltr></TableCell>
           <TableCell sx={NUMBER_CELL}><Ltr>{product.maxQuantity}</Ltr></TableCell>
+          <TableCell>{product.belowMin ? 'نعم' : '—'}</TableCell>
           <TableCell>{product.scarce ? 'نادر' : '—'} / {product.vital ? 'حيوي' : '—'}</TableCell>
         </TableRow>)}
       </TableBody>

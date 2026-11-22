@@ -22,7 +22,7 @@ const EMPTY_RULE = {
 /** A number shown left to right, so a minus sign stays in front. */
 const LtrNumber = ({ value }) => <bdi dir="ltr">{value}</bdi>;
 
-/** A rule's range in words: from (included) up to (not included), an empty end open. */
+/** A rule's (or a gap's) range in words: from (included) up to (not included), an empty end open. */
 function RangeText({ rule }) {
   if (rule.neverBought) {
     return 'لم يُشترَ من قبل';
@@ -49,7 +49,9 @@ const yesNo = (value) => (value ? 'نعم' : 'لا');
 export default function PurchaseRulesForm() {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
-  const { data: rules, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
+  // The rules, and what they don't cover yet (the backend's PurchaseRulesView)
+  const { data, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
+  const rules = data?.rules;
   // The rule being added or changed; none while the box is closed
   const [editing, setEditing] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -122,6 +124,8 @@ export default function PurchaseRulesForm() {
           }} />
         : <Box><Button variant="contained" onClick={() => edit(EMPTY_RULE)}>إضافة قاعدة</Button></Box>}
 
+      {data && <Coverage gaps={data.gaps} onAdd={(gap) => edit({ ...EMPTY_RULE, ...gap, id: null })} />}
+
       {rules && (rules.length === 0
         ? <Typography color="text.secondary">لا توجد قواعد بعد: لن يُقترح شراء أي صنف.</Typography>
         : <Table size="small">
@@ -151,6 +155,43 @@ export default function PurchaseRulesForm() {
         </Table>)}
     </Stack>
   </Box>;
+}
+
+/** A scarcity and vitality in words. */
+const caseName = ({ scarce, vital }) => `${scarce ? 'نادر' : 'غير نادر'} و${vital ? 'حيوي' : 'غير حيوي'}`;
+
+/**
+ * Whether the rules cover every case: for each scarcity and vitality, a never-bought rule and ranges covering every
+ * difference from −100 to 100. Each case missing is a button that starts a rule for it. The suggestion is refused until
+ * none is missing.
+ */
+function Coverage({ gaps, onAdd }) {
+  if (gaps.length === 0) {
+    return <Alert severity="success">القواعد تغطي كل الحالات، ولا تتداخل: لكل صنف قاعدة واحدة بالضبط.</Alert>;
+  }
+  const cases = [];
+  for (const gap of gaps) {
+    const name = caseName(gap);
+    const known = cases.find((entry) => entry.name === name);
+    if (known) {
+      known.gaps.push(gap);
+    } else {
+      cases.push({ name, gaps: [gap] });
+    }
+  }
+  return <Alert severity="warning">
+    <Typography variant="body2" sx={{ mb: 1 }}>
+      حالات بلا قاعدة ({gaps.length}): لا يُحسب اقتراح الشراء حتى تُغطى كلها. اضغط على حالة لإضافة قاعدة لها.
+    </Typography>
+    {cases.map(({ name, gaps: caseGaps }) => <Stack key={name} direction="row" spacing={1} useFlexGap
+      sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.5 }}>
+      <Typography variant="body2" sx={{ fontWeight: 'bold', minWidth: 140 }}>{name}:</Typography>
+      {caseGaps.map((gap) => <Button key={`${gap.neverBought}/${gap.differenceFrom}/${gap.differenceTo}`}
+        size="small" variant="outlined" color="warning" onClick={() => onAdd(gap)}>
+        <RangeText rule={gap} />
+      </Button>)}
+    </Stack>)}
+  </Alert>;
 }
 
 function RuleEditor({ rule, onChange, sending, onSave, onCancel }) {
