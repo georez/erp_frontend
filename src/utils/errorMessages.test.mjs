@@ -225,6 +225,8 @@ const BACKEND_CODES = {
   FAX_CELL_INVALID: ['row', 'column', 'field'],
   FAX_CELL_TOO_LONG: ['row', 'column', 'field', 'maxLength'],
   FAX_PRODUCT_ALREADY_MATCHED: ['productName', 'code'],
+  SUPPLIER_CODE_NOT_FOUND: ['codeId'],
+  SUPPLIER_CODE_MATCHED: ['code'],
   REORDER_MAX_BELOW_MIN: [],
   REORDER_JOB_RUNNING: [],
   PURCHASE_RULE_NOT_FOUND: ['ruleId'],

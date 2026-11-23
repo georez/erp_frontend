@@ -21,6 +21,7 @@ import YearClosingForm from '@/components/forms/YearClosingForm';
 import FaxForm from '@/components/forms/FaxForm';
 import ReorderJobsForm from '@/components/forms/ReorderJobsForm';
 import PurchaseRulesForm from '@/components/forms/PurchaseRulesForm';
+import SupplierCodesForm from '@/components/forms/SupplierCodesForm';
 import PurchaseSuggestionForm from '@/components/forms/PurchaseSuggestionForm';
 import UsersPage from '@/components/users/UsersPage';
 import RolesPage from '@/components/users/RolesPage';
@@ -55,6 +56,7 @@ const urlToComponentMap = {
   '/dashboard/fax': (props) => <FaxForm {...props} />,
   '/dashboard/reorder-jobs': (props) => <ReorderJobsForm {...props} />,
   '/dashboard/purchase-rules': (props) => <PurchaseRulesForm {...props} />,
+  '/dashboard/supplier-codes': (props) => <SupplierCodesForm {...props} />,
   '/dashboard/purchase-suggestion': (props) => <PurchaseSuggestionForm {...props} />,
   '/dashboard/users': (props) => <UsersPage {...props} />,
   '/dashboard/roles': (props) => <RolesPage {...props} />,

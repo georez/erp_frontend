@@ -24,11 +24,14 @@ const MAX_FILE_MEGABYTES = 5;
 // A line whose price differs from ours, and the one being matched
 const PRICE_DIFFERS_ROW = { backgroundColor: '#fff4e5' };
 const SELECTED_ROW = { backgroundColor: '#e3f2fd' };
+// An ignored code's: a product we don't carry
+const IGNORED_COLOR = '#757575';
 
 /** Which of the fax's lines the grid shows. */
 const FILTERS = [
   { value: 'all', label: 'الكل', keeps: () => true },
-  { value: 'unmatched', label: 'غير مربوطة', keeps: (line) => line.productId == null },
+  { value: 'unmatched', label: 'غير مربوطة', keeps: (line) => line.productId == null && !line.ignored },
+  { value: 'ignored', label: 'مستبعدة', keeps: (line) => line.ignored },
   { value: 'priceDiffers', label: 'سعر الجمهور مختلف', keeps: (line) => line.priceDiffers },
 ];
 
@@ -41,9 +44,14 @@ const COLUMNS = [
   { ...textColumn('productId', 'كود الصنف عندنا', { minWidth: 90 }), cellStyle: NUMBER_CELL },
   {
     ...textColumn('productName', 'الصنف عندنا', { flex: 2, minWidth: 160 }),
-    valueFormatter: ({ value }) => value ?? 'غير مربوط',
+    valueFormatter: ({ value, data }) => value ?? (data.ignored ? 'مستبعد (لا نتعامل فيه)' : 'غير مربوط'),
     // Both ways: the grid keeps a style a cell had until it's given another
-    cellStyle: ({ value }) => ({ color: value == null ? LOSS_COLOR : 'inherit' }),
+    cellStyle: ({ value, data }) => {
+      if (value != null) {
+        return { color: 'inherit' };
+      }
+      return { color: data.ignored ? IGNORED_COLOR : LOSS_COLOR };
+    },
   },
   amountColumn('productPublicPrice', 'سعر الجمهور عندنا'),
 ];
@@ -54,7 +62,8 @@ const shownDateTime = (value) => (value ? value.replace('T', ' ').slice(0, 16) :
 /**
  * A supplier's fax (فاكس, /api/faxes): importing one from its Excel file, and its page. Each line is a product as the
  * supplier wrote it, and our product its code is; a code not matched yet is matched here, by clicking its line, or
- * left for later (the report of unmatched codes opens it in the codes' form). Matching a code matches it on every fax.
+ * left for later (ربط أكواد الموردين lists them all, with suggestions). Matching a code matches it on every fax; an
+ * ignored one (a product we don't carry) shows as such, and matching it here brings it back.
  *
  * @param {string} [props.faxId] the fax to show, from the URL; none to import one
  */
@@ -179,7 +188,8 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
   const lines = fax?.lines ?? [];
   const selected = lines.find((line) => line.id === selectedId) ?? null;
   const shownLines = lines.filter(FILTERS.find((option) => option.value === filter).keeps);
-  const unmatchedCount = lines.filter((line) => line.productId == null).length;
+  const unmatchedCount = lines.filter(FILTERS.find((option) => option.value === 'unmatched').keeps).length;
+  const ignoredCount = lines.filter((line) => line.ignored).length;
   const priceDiffersCount = lines.filter((line) => line.priceDiffers).length;
 
   const select = (line) => {
@@ -193,7 +203,7 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
     const shown = updatedLines.filter(FILTERS.find((option) => option.value === filter).keeps);
     const start = shown.findIndex((line) => line.id === afterId);
     return [...shown.slice(start + 1), ...shown.slice(0, Math.max(start, 0))]
-      .find((line) => line.productId == null) ?? null;
+      .find((line) => line.productId == null && !line.ignored) ?? null;
   };
 
   const match = async (chosenProductId) => {
@@ -263,7 +273,7 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
       </Alert>}
       {unmatchedCount > 0 && <Alert severity="info">
         {unmatchedCount} كود غير مربوط بأصنافنا: اضغط على سطره لربطه، أو اتركه لوقت لاحق؛ يبقى محفوظاً ويُربط من هنا أو
-        من تقرير «أكواد موردين غير مربوطة»، فيُربط في كل الفاكسات.
+        من صفحة «ربط أكواد الموردين» (مع اقتراح الصنف)، فيُربط في كل الفاكسات.
       </Alert>}
 
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
@@ -272,6 +282,7 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
           {FILTERS.map((option) => <ToggleButton key={option.value} value={option.value}>
             {option.label}
             {option.value === 'unmatched' && ` (${unmatchedCount})`}
+            {option.value === 'ignored' && ` (${ignoredCount})`}
             {option.value === 'priceDiffers' && ` (${priceDiffersCount})`}
             {option.value === 'all' && ` (${lines.length})`}
           </ToggleButton>)}

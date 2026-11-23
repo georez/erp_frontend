@@ -268,6 +268,8 @@ export const ERROR_MESSAGES = Object.freeze({
   FAX_CELL_INVALID: 'الصف {row}، العمود {column} ({field}): قيمة غير صحيحة؛ راجع الملف أو أعمدة الفاكس للمورد',
   FAX_CELL_TOO_LONG: 'الصف {row}، العمود {column} ({field}): النص أطول من {maxLength} حرف',
   FAX_PRODUCT_ALREADY_MATCHED: 'الصنف "{productName}" مربوط بكود آخر لنفس المورد ({code})؛ لكل صنف كود واحد عند المورد',
+  SUPPLIER_CODE_NOT_FOUND: 'كود المورد رقم {codeId} غير موجود؛ ربما حذفه مستخدم آخر. حدّث القائمة',
+  SUPPLIER_CODE_MATCHED: 'كود المورد "{code}" مربوط بصنف الآن؛ يُستبعد ويُحذف غير المربوط فقط. حدّث القائمة',
 
   // --- reorder jobs ---
   REORDER_MAX_BELOW_MIN: 'معامل الحد الأقصى أقل من معامل الحد الأدنى',

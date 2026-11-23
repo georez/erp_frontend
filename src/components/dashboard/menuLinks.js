@@ -104,6 +104,7 @@ export const MENU_MODULES = [
       reportLink('تقرير الفاكسات', 'faxesReport'),
       formLink('ادخال أكواد أصناف الموردين', 'supplier_products'),
       reportLink('تقرير أكواد أصناف الموردين', 'supplierProductsReport'),
+      pageLink('ربط أكواد الموردين', 'supplier-codes', ['GET /api/supplier-codes']),
       reportLink('أكواد موردين غير مربوطة', 'unmatchedSupplierProductsReport'),
       pageLink('مهام الشراء وإعداداتها', 'reorder-jobs', ['GET /api/reorder']),
       reportLink('الحد الأدنى والأقصى للأصناف', 'productStockLevelsReport'),
