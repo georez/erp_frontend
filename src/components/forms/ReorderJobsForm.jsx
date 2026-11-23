@@ -1,14 +1,15 @@
 'use client';
 
 import {
-  Alert, Box, Button, Chip, FormControl, FormControlLabel, FormLabel, Paper, Radio, RadioGroup, Stack, Table,
-  TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Button, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, FormLabel, Paper, Radio, RadioGroup,
+  Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { TimePicker } from '@mui/x-date-pickers';
 import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { useContext, useState } from 'react';
 import { AuthContext } from '@/components/AuthProvider';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { PICKER_SLOTS, PickerProvider } from '@/components/ui/DateTimeFields';
 import { toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
@@ -56,11 +57,13 @@ const BASIS = {
 const shownDateTime = (value) => (value ? value.replace('T', ' ').slice(0, 19) : '');
 
 /**
- * The reorder jobs (/api/reorder): their settings, saved together, and the four jobs, each run every night at the
- * settings' time or now by a button; with each job's last run and the latest runs.
+ * The reorder jobs (/api/reorder): their settings, saved together, and the four jobs, each run now by a button, and
+ * every night at the settings' time unless the settings leave it to run by hand only (e.g. the minimum and maximum
+ * quantities once they're imported); with each job's last run and the latest runs.
  */
 export default function ReorderJobsForm() {
   const { csrfFetch } = useContext(AuthContext);
+  const confirm = useConfirm();
   const { data: page, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
   // The settings as edited, until saved; none while they're as the backend has them
   const [edited, setEdited] = useState(null);
@@ -100,7 +103,24 @@ export default function ReorderJobsForm() {
     }
   };
 
-  const run = (job) => send(job ?? 'all', job ? `${API}/jobs/${job}/run` : `${API}/jobs/run-all`, { method: 'POST' });
+  /**
+   * Runs a job, or all of them; the minimum and maximum quantities, when the nightly run leaves them alone (they're
+   * imported, or set by hand), only once the user confirms they'll be worked out from the sales instead.
+   */
+  const run = async (job) => {
+    const replacesLevels = (job == null || job === 'STOCK_LEVELS')
+      && !page.settings.nightlyJobs.includes('STOCK_LEVELS');
+    if (replacesLevels && !await confirm({
+      title: 'حساب الحد الأدنى والأقصى من المبيعات؟',
+      message: 'لا تعمل هذه المهمة ليلاً، فقد تكون الحدود الحالية مستوردة. تشغيلها الآن يستبدل بكل الحدود الحالية'
+        + ' حدوداً محسوبة من طلب الأصناف في المدة.',
+      confirmLabel: 'تشغيل',
+      color: 'warning',
+    })) {
+      return;
+    }
+    await send(job ?? 'all', job ? `${API}/jobs/${job}/run` : `${API}/jobs/run-all`, { method: 'POST' });
+  };
 
   return <Box sx={{ height: '100%', overflow: 'auto', p: 2, boxSizing: 'border-box' }}>
     <Stack spacing={2} sx={{ maxWidth: 1000 }}>
@@ -177,8 +197,20 @@ function SettingsSection({ settings, edit, changed, saving, onSave, onCancel }) 
           onChange={(picked) => edit({ runAt: picked?.isValid() ? picked.format(RUN_AT_FORMAT) : null })}
           slotProps={{ textField: { size: 'small', sx: { width: 150 } } }} />
       </PickerProvider>
+      <FormControl>
+        <FormLabel>المهام التي تعمل كل ليلة</FormLabel>
+        <FormGroup row>
+          {Object.entries(JOBS).map(([job, { title }]) => <FormControlLabel key={job} label={title}
+            control={<Checkbox size="small" checked={settings.nightlyJobs.includes(job)}
+              onChange={(event) => edit({
+                nightlyJobs: event.target.checked ? [...settings.nightlyJobs, job]
+                  : settings.nightlyJobs.filter((other) => other !== job),
+              })} />} />)}
+        </FormGroup>
+      </FormControl>
       <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>
-        تعمل المهام الأربع كل ليلة في هذا الوقت؛ وإذا كان الخادم متوقفاً وقتها تعمل عند تشغيله.
+        تعمل المهام المختارة كل ليلة في هذا الوقت؛ وإذا كان الخادم متوقفاً وقتها تعمل عند تشغيله. غير المختارة تعمل
+        يدوياً فقط (بزر التشغيل الآن)، كالحد الأدنى والأقصى إذا استُوردت من النظام القديم.
       </Typography>
     </SettingsGroup>
     <Stack direction="row" spacing={1}>
@@ -221,7 +253,10 @@ function JobsSection({ page, sending, onRun }) {
       <TableBody>
         {page.lastRuns.map(({ job, lastRun }) => <TableRow key={job}>
           <TableCell>
-            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>{JOBS[job].title}</Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>{JOBS[job].title}</Typography>
+              {!page.settings.nightlyJobs.includes(job) && <Chip size="small" variant="outlined" label="يدوياً فقط" />}
+            </Stack>
             <Typography variant="caption" color="text.secondary">{JOBS[job].explanation}</Typography>
           </TableCell>
           <TableCell sx={{ whiteSpace: 'nowrap' }}>

@@ -19,7 +19,7 @@ import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 /*
- * The opening balance document: the stock a warehouse starts with, against Capital. Its header (warehouse,
+ * The opening balance document: the stock a warehouse starts with, against أرصدة افتتاحية. Its header (warehouse,
  * description) is typed in and saved as it's left. Each entry row line is a batch: a product's batch (its number and
  * expiry date), its quantity and the discount off the public price its units cost, all required. Posting receives the
  * stock and posts the journal entry; a posted opening balance can't change (a mistake is corrected by a stock

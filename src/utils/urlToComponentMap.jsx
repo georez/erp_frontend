@@ -25,6 +25,7 @@ import SupplierCodesForm from '@/components/forms/SupplierCodesForm';
 import PurchaseSuggestionForm from '@/components/forms/PurchaseSuggestionForm';
 import UsersPage from '@/components/users/UsersPage';
 import RolesPage from '@/components/users/RolesPage';
+import MigrationForm from '@/components/forms/MigrationForm';
 
 // Each dashboard URL renders a fixed component. The entries return elements (rather than being the
 // components themselves) so callers never render a component chosen at render time.
@@ -60,6 +61,7 @@ const urlToComponentMap = {
   '/dashboard/purchase-suggestion': (props) => <PurchaseSuggestionForm {...props} />,
   '/dashboard/users': (props) => <UsersPage {...props} />,
   '/dashboard/roles': (props) => <RolesPage {...props} />,
+  '/dashboard/migration': (props) => <MigrationForm {...props} />,
 };
 
 function pathOf(url) {

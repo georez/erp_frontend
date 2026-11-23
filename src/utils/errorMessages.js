@@ -292,6 +292,58 @@ export const ERROR_MESSAGES = Object.freeze({
   // --- settings ---
   LOGO_TOO_LARGE: 'الشعار أكبر من المسموح (الحد الأقصى {maxKilobytes} كيلوبايت)',
   LOGO_TYPE_INVALID: 'الشعار يجب أن يكون صورة PNG أو JPEG',
+
+  // --- migrating from another system: the file's, then a row's ---
+  MIGRATION_SHEET_NOT_FOUND: 'لا توجد ورقة ترحيل باسم {sheet}',
+  MIGRATION_FILE_TOO_LARGE: 'الملف أكبر من المسموح (الحد الأقصى {maxMegabytes} ميجابايت)',
+  MIGRATION_FILE_INVALID: 'الملف ليس ملف Excel يمكن قراءته (xlsx أو xls)، أو عليه كلمة مرور',
+  MIGRATION_HEADER_MISMATCH:
+    'عنوان العمود {column} في الصف الأول من ورقة "{sheetTitle}" يجب أن يكون "{expected}": استخدم النموذج دون تغيير عناوين أعمدته أو ترتيبها',
+  MIGRATION_SHEET_EMPTY: 'لا توجد صفوف بيانات تحت صف العناوين',
+  MIGRATION_CELL_REQUIRED: 'الصف {row}، العمود {column} ({field}): مطلوب',
+  MIGRATION_CELL_TOO_LONG: 'الصف {row}، العمود {column} ({field}): أطول من المسموح (الحد الأقصى {maxLength} حرف)',
+  MIGRATION_NUMBER_INVALID:
+    'الصف {row}، العمود {column} ({field}): يجب أن يكون رقماً 0 أو أكبر، لا تزيد خاناته العشرية على {decimals}',
+  MIGRATION_PERCENT_INVALID:
+    'الصف {row}، العمود {column} ({field}): يجب أن يكون نسبة من 0 إلى 100، لا تزيد خاناتها العشرية على {decimals}',
+  MIGRATION_GTIN_INVALID: 'الصف {row}، العمود {column} ({field}): ليس GTIN صحيحاً: 8 أو 12 أو 13 أو 14 رقماً، آخرها رقم التحقق',
+  MIGRATION_YES_NO_INVALID: 'الصف {row}، العمود {column} ({field}): يجب أن يكون نعم أو لا',
+  MIGRATION_NAME_NOT_FOUND: 'الصف {row}، العمود {column} ({field}): لا يوجد "{value}"؛ أضفه أولاً من ورقته أو من شاشة إدخاله',
+  MIGRATION_VALUE_REPEATED: 'الصف {row}، العمود {column} ({field}): "{value}" مكرر في الملف، ورد أولاً في الصف {firstRow}',
+  MIGRATION_VALUE_EXISTS: 'الصف {row}، العمود {column} ({field}): "{value}" موجود من قبل في سجل آخر',
+  MIGRATION_QUANTITY_INVALID: 'الصف {row}، العمود {column} ({field}): يجب أن تكون عدداً صحيحاً 1 أو أكبر',
+  MIGRATION_DATE_INVALID: 'الصف {row}، العمود {column} ({field}): ليس تاريخاً صحيحاً؛ اكتبه يوم/شهر/سنة أو شهر/سنة',
+  MIGRATION_RECORD_REQUIRED: 'الصف {row}: اذكر {field} بكوده القديم أو باسمه',
+  MIGRATION_RECORD_MISMATCH: 'الصف {row}: الكود القديم "{oldCode}" ليس كود "{name}"',
+  MIGRATION_PRODUCT_HAS_MOVED:
+    'الصف {row}: للصنف "{productName}" حركات في "{warehouseName}" من قبل، فلا يأخذ رصيداً افتتاحياً فيه؛ صحح رصيده بتسوية مخزون',
+  MIGRATION_PRODUCT_ON_DRAFT:
+    'الصف {row}: الصنف "{productName}" في مسودة الرصيد الافتتاحي رقم {openingBalanceId} لـ"{warehouseName}"؛ احذفه منها أو احذف المسودة أولاً',
+  MIGRATION_LINE_REPEATED: 'الصف {row}: نفس التشغيلة (المخزن والصنف ورقم التشغيلة والصلاحية) في الصف {firstRow}',
+  MIGRATION_SERIAL_LINE_NOT_FOUND: 'الصف {row}: لا يوجد في الورقة الأولى صف بهذا المخزن والصنف ورقم التشغيلة والصلاحية',
+  MIGRATION_SERIALS_OVER_QUANTITY:
+    'الصف {row}: سيريالات التشغيلة {batchNumber} للصنف "{productName}" أكثر من كميتها ({quantity})',
+  MIGRATION_ACCOUNT_NOT_LEAF: 'الصف {row}، العمود {column} ({field}): الحساب "{value}" له حسابات فرعية؛ اكتب الرصيد على حساب فرعي',
+  MIGRATION_ACCOUNT_INVENTORY:
+    'الصف {row}، العمود {column} ({field}): لا يُكتب رصيد على "{value}": يأتي من الرصيد الافتتاحي للمخزون؛ اكتب قيمة المخزون في الدفاتر القديمة على حساب أرصدة افتتاحية',
+  MIGRATION_ACCOUNT_HAS_PARTIES: 'الصف {row}، العمود {column} ({field}): رصيد "{value}" يُكتب لكل طرف في ورقة "{sheetTitle}"',
+  MIGRATION_DEBIT_AND_CREDIT: 'الصف {row}: اكتب المدين أو الدائن، لا الاثنين',
+  MIGRATION_BALANCES_UNBALANCED: 'مجموع المدين ({debit}) لا يساوي مجموع الدائن ({credit})؛ الفرق {difference}',
+  MIGRATION_BALANCES_EMPTY: 'لا توجد أرصدة في الملف',
+  MIGRATION_OPENING_ENTRY_EXISTS:
+    'يوجد قيد افتتاحي من قبل (رقم {entryId}): احذف مسودته، أو اعكسه إن كان مرحّلاً، قبل استيراد الأرصدة من جديد',
+  MIGRATION_SETTLE_ACCOUNT_INVALID: 'لا يُسوّى رصيد أرصدة افتتاحية على الحساب رقم {accountId}',
+  MIGRATION_SETTLING_DRAFT_EXISTS: 'قيد التسوية رقم {entryId} لم يُرحّل بعد: ارحّله، أو احذفه قبل إنشاء غيره',
+  MIGRATION_PARENT_ACCOUNT_INVALID:
+    'الصف {row}، العمود {column} ({field}): لا تُفتح حسابات تحت "{value}"؛ اختر حساباً رئيسياً (أو حساباً رئيسياً في صف قبله)',
+  MIGRATION_SUPPLIER_CODE_EXISTS: 'الصف {row}: للمورد "{supplierName}" الكود "{code}" من قبل',
+  MIGRATION_SUPPLIER_PRODUCT_EXISTS:
+    'الصف {row}: الصنف "{productName}" مربوط من قبل بكود المورد "{supplierName}" "{code}"؛ للصنف كود واحد عند كل مورد',
+  MIGRATION_MAX_BELOW_MIN: 'الصف {row}: الحد الأقصى أقل من الحد الأدنى',
+  MIGRATION_LEVEL_REPEATED: 'الصف {row}: للصنف حد في نفس المخزن في الصف {firstRow}',
+  MIGRATION_STOCK_LEVELS_JOB_ON:
+    'مهمة الحد الأدنى والأقصى تعمل كل ليلة، فتستبدل الحدود المستوردة بحدود محسوبة من المبيعات: ألغِ تشغيلها الليلي من صفحة مهام الشراء وإعداداتها أولاً',
+  MIGRATION_OPENING_BALANCES_ZERO: 'رصيد حساب أرصدة افتتاحية صفر: لا شيء يُسوّى',
 });
 
 const PLACEHOLDER = /\{(\w+)\}/g;

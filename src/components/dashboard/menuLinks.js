@@ -150,6 +150,7 @@ export const MENU_MODULES = [
       pageLink('المستخدمون', 'users', ['GET /api/users']),
       pageLink('الأدوار', 'roles', ['GET /api/roles']),
       reportLink('سجل الدخول', 'loginEventsReport'),
+      pageLink('ترحيل البيانات من نظام آخر', 'migration', ['GET /api/migration/sheets']),
     ],
   },
 ];
