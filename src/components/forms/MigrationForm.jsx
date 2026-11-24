@@ -19,8 +19,8 @@ import { LinesGrid, textColumn } from './document/LinesGrid';
 import { NUMBER_CELL } from './document/amounts';
 
 const API = '/api/migration';
-// The backend's MigrationService.MAX_FILE_BYTES
-const MAX_FILE_MEGABYTES = 5;
+// The backend's MigrationService.MAX_FILE_BYTES; next.config's proxyClientMaxBodySize takes a little more
+const MAX_FILE_MEGABYTES = 50;
 
 const ACCOUNT_API = `${API}/opening-balances-account`;
 // The files after which أرصدة افتتاحية's balance is shown, and settled
@@ -32,6 +32,13 @@ const ROW_COLUMN = { ...textColumn('row', 'الصف', { flex: 0, minWidth: 70 })
 const MESSAGE_COLUMN = textColumn('message', 'المشكلة', { flex: 4, minWidth: 300 });
 // A file of several sheets says which one a row is on
 const SHEET_COLUMN = textColumn('sheetTitle', 'الورقة', { flex: 1, minWidth: 140 });
+// The Excel files the file pickers offer
+const EXCEL_TYPES = {
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'application/vnd.ms-excel': ['.xls'],
+};
+// A file changed on disk since it was chosen, which the browser won't send again
+const FILE_CHANGED = 'تغيّر الملف على الجهاز بعد اختياره (عُدِّل وحُفظ)، فلا يستطيع المتصفح قراءته: اختره من جديد ثم افحصه.';
 
 /**
  * Migrating from another system (ترحيل البيانات, /api/migration): its Excel files, imported one at a time in their
@@ -83,12 +90,20 @@ async function sendForJson(send, setErrorMessage) {
   return response.json();
 }
 
-/** One sheet: its columns, its template, and checking and importing a filled-in file. */
+/**
+ * One sheet: its columns, its template, and checking and importing a filled-in file.
+ *
+ * The file chosen is read again each time it's sent, so it can be fixed in Excel, saved, and checked again without
+ * choosing it again: where the browser has file handles (Edge, Chrome), through one, which reads the file as it's saved
+ * now; elsewhere a file input's file, which the browser can't read once the file has changed, so the user is asked to
+ * choose it again (FILE_CHANGED) rather than told the connection failed.
+ */
 function SheetImport({ sheet }) {
   const { csrfFetch } = useContext(AuthContext);
   const { mutate } = useSWRConfig();
   const confirm = useConfirm();
-  const [file, setFile] = useState(null);
+  // The file chosen: its name, and its handle (handle) or the file input's file (file)
+  const [chosen, setChosen] = useState(null);
   // What the last check or import answered, for the file chosen then
   const [result, setResult] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -114,9 +129,26 @@ function SheetImport({ sheet }) {
     URL.revokeObjectURL(link.href);
   };
 
+  /** The chosen file's content as it is now; null (the message shown) when it can't be read. */
+  const readChosen = async () => {
+    try {
+      const current = chosen.handle ? await chosen.handle.getFile() : chosen.file;
+      // Read now: a file changed since a file input chose it fails here, not as a failed request
+      return new Blob([await current.arrayBuffer()]);
+    } catch (error) {
+      console.error('Reading the chosen file failed:', error);
+      setErrorMessage(FILE_CHANGED);
+      return null;
+    }
+  };
+
   /** Sends the file to check or import it; the result is shown, or the file's refusal. */
   const send = async (action) => {
     setErrorMessage(null);
+    const file = await readChosen();
+    if (!file) {
+      return;
+    }
     if (file.size > MAX_FILE_MEGABYTES * 1024 * 1024) {
       // Checked here too: a much larger file may be cut off on its way to the backend, before it could say why
       setErrorMessage(errorMessageFromBody({
@@ -129,7 +161,7 @@ function SheetImport({ sheet }) {
       const answered = await sendForJson(() => csrfFetch(`${API}/${sheet.path}/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
       }), setErrorMessage);
-      setResult(answered && { ...answered, action, file });
+      setResult(answered && { ...answered, action, chosen });
       if (answered?.created.length > 0) {
         // Drafts made: what's still to post before أرصدة افتتاحية is final
         await mutate(ACCOUNT_API);
@@ -150,13 +182,33 @@ function SheetImport({ sheet }) {
     await send('import');
   };
 
-  const chooseFile = (chosen) => {
-    setFile(chosen);
+  const choose = (file) => {
+    setChosen(file);
     setResult(null);
     setErrorMessage(null);
   };
 
-  const checked = result != null && result.file === file;
+  /** Chooses the file: through a file handle where the browser has them, else the file input. */
+  const chooseFile = async () => {
+    if (!window.showOpenFilePicker) {
+      fileInput.current?.click();
+      return;
+    }
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Excel', accept: EXCEL_TYPES }],
+      });
+      choose({ name: handle.name, handle });
+    } catch (error) {
+      // Cancelled: the file chosen before stays
+      if (error.name !== 'AbortError') {
+        console.error('Choosing the file failed:', error);
+        fileInput.current?.click();
+      }
+    }
+  };
+
+  const checked = result != null && result.chosen === chosen;
   const imported = checked && result.action === 'import' && result.importedCount > 0;
   // An issue of the file as a whole (its totals) has neither a sheet nor a row
   const issues = checked ? result.issues.map((issue, index) => ({
@@ -173,20 +225,23 @@ function SheetImport({ sheet }) {
 
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
       <Button variant="outlined" disabled={sending != null} onClick={downloadTemplate}>تحميل نموذج Excel</Button>
-      <Button variant="outlined" disabled={sending != null} onClick={() => fileInput.current?.click()}>
+      <Button variant="outlined" disabled={sending != null} onClick={chooseFile}>
         اختيار الملف
       </Button>
-      <Typography color={file ? 'text.primary' : 'text.secondary'} noWrap sx={{ maxWidth: 280 }}>
-        {file ? <bdi>{file.name}</bdi> : 'لم يُختر ملف'}
+      <Typography color={chosen ? 'text.primary' : 'text.secondary'} noWrap sx={{ maxWidth: 280 }}>
+        {chosen ? <bdi>{chosen.name}</bdi> : 'لم يُختر ملف'}
       </Typography>
       <input ref={fileInput} type="file" hidden
         accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
         onChange={(event) => {
-          chooseFile(event.target.files?.[0] ?? null);
+          const file = event.target.files?.[0];
+          if (file) {
+            choose({ name: file.name, file });
+          }
           // The same file chosen again (after fixing it) is a change too
           event.target.value = '';
         }} />
-      <Button variant="contained" color="inherit" disabled={sending != null || file == null || imported}
+      <Button variant="contained" color="inherit" disabled={sending != null || chosen == null || imported}
         onClick={() => send('check')}>
         {sending === 'check' ? 'جارٍ الفحص…' : 'فحص الملف'}
       </Button>
@@ -329,8 +384,8 @@ function ResultAlert({ result, title }) {
     return <Alert severity="success">الملف سليم: {result.rowCount} صفاً جاهزاً للاستيراد.</Alert>;
   }
   return <Alert severity="error">
-    {result.issueCount} مشكلة في {result.rowCount} صفاً؛ لا يُستورد شيء حتى تُصلح كلها في الملف، ثم اختره وافحصه من
-    جديد.
+    {result.issueCount} مشكلة في {result.rowCount} صفاً؛ لا يُستورد شيء حتى تُصلح كلها في الملف: أصلحها واحفظه ثم
+    افحصه من جديد.
     {result.issueCount > result.issues.length && ` تُعرض أول ${result.issues.length} منها.`}
   </Alert>;
 }
