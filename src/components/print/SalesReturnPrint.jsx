@@ -25,7 +25,7 @@ export default function SalesReturnPrint({ id }) {
       ...(salesReturn.salesInvoiceId ? [{ label: 'عن الفاتورة', value: `رقم ${salesReturn.salesInvoiceId}` }] : []),
     ] : []}>
     {salesReturn && <>
-      <ProductLines lines={salesReturn.lines} hasVat={hasVat}
+      <ProductLines lines={salesReturn.lines} hasVat={hasVat} discountHeader="خصم شامل %"
         batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]} />
       <div className="summary">
         <DocumentTotals document={salesReturn} hasVat={hasVat} balances={{

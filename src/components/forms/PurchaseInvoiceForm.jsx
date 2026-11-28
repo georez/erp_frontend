@@ -14,8 +14,8 @@ import {
 import { DocumentAlerts, DocumentWindow, NEW_DOCUMENT_HINT, SideBySide } from './document/DocumentLayout';
 import { EntryField, EntryRow, ExpiryField, OkButton, ProductField } from './document/EntryFields';
 import {
-  checkBatchNumber, checkExpiry, checkQuantity, checkRequiredDiscount, descriptionTooLong, hasErrors, headerProblem,
-  missingProduct,
+  checkBatchNumber, checkBonus, checkExpiry, checkQuantity, checkRequiredDiscount, descriptionTooLong, hasErrors,
+  headerProblem, missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
 import { ScanBox } from './document/ScanBox';
@@ -25,17 +25,19 @@ import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
+import { DEFAULT_VAT_METHOD, purchaseDiscountLabel } from '@/utils/vatMethods';
 
 /*
  * The purchase invoice document: stock bought from a supplier, on credit.
  *
  * 1. The header (supplier, warehouse, the supplier's invoice number and date, description) is typed in and saved as
  *    each field is left. The first product's OK creates the draft.
- * 2. Its products: the entry row sends a product, the quantity bought and a discount off the public price (required:
- *    0 for none).
- * 3. Their batches (إدخال التشغيلات): each product's units split by batch number and expiry date, which must add up
- *    to its quantity before the invoice is posted. The products can still change then; a product is removed only by
- *    its own delete button, which takes its batches with it.
+ * 2. Its products: the entry row sends a product, the quantity bought, a bonus (units added free, empty for none) and
+ *    a discount off the public price (required: 0 for none). Under the supplier's VAT method (خصم ثم خصم) the discount
+ *    is the whole line's, bonus and VAT included; the grid shows what a unit cost without VAT, also as a discount.
+ * 3. Their batches (إدخال التشغيلات): each product's units, bonus too, split by batch number and expiry date, which
+ *    must add up to its quantity and bonus before the invoice is posted. The products can still change then; a
+ *    product is removed only by its own delete button, which takes its batches with it.
  * 4. Optionally, in the same step, the serials of the pieces that have one (السيريالات): at most a batch's quantity.
  *
  * Posting receives the batches and posts the journal entry; what the supplier is owed is the total rounded to 2
@@ -47,7 +49,7 @@ const MAX_SUPPLIER_INVOICE_NUMBER_LENGTH = 50;
 const EMPTY_HEADER = {
   supplierId: null, warehouseId: null, supplierInvoiceNumber: '', supplierInvoiceDate: '', description: '',
 };
-const EMPTY_LINE = { productId: null, quantity: '', discountPercent: '' };
+const EMPTY_LINE = { productId: null, quantity: '', bonusQuantity: '', discountPercent: '' };
 // quantityFilled: the quantity is what was left of the product to put in a batch, filled in (not typed)
 const EMPTY_BATCH = { productId: null, batchNumber: '', expiryDate: '', quantity: '', quantityFilled: false };
 
@@ -73,16 +75,24 @@ const supplierNumberTooLong = (header) =>
 /** The product entry row's errors by field, and the line to send when it has none. */
 function checkLineEntry(entry) {
   const quantity = checkQuantity(entry.quantity);
+  const bonus = checkBonus(entry.bonusQuantity);
   const discount = checkRequiredDiscount(entry.discountPercent);
   const errors = {
     productId: missingProduct(entry.productId),
     quantity: quantity.error,
+    bonusQuantity: bonus.error,
     discountPercent: discount.error,
   };
   if (hasErrors(errors)) {
     return { errors, line: null };
   }
-  return { errors, line: { productId: entry.productId, quantity: quantity.quantity, discountPercent: discount.discount } };
+  return {
+    errors,
+    line: {
+      productId: entry.productId, quantity: quantity.quantity, bonusQuantity: bonus.bonus,
+      discountPercent: discount.discount,
+    },
+  };
 }
 
 /** The batch entry row's errors by field, and the batch to send when it has none. */
@@ -102,30 +112,32 @@ function checkBatchEntry(entry, invoiceLine) {
   return { errors, batch: { batchNumber: number.number, expiryDate: expiry.date, quantity: quantity.quantity } };
 }
 
-/** What's left of the invoice line's units to put in a batch (zero when none). */
+/** What's left of the invoice line's units (quantity and bonus) to put in a batch (zero when none). */
 const unitsLeftToBatch = (invoiceLine) => (invoiceLine
-  ? Big(invoiceLine.quantity).subtract(Big(invoiceLine.batchedQuantity))
+  ? Big(invoiceLine.units).subtract(Big(invoiceLine.batchedQuantity))
   : Big(0));
 
 const batchedColumn = {
   field: 'batchedQuantity', headerName: 'في التشغيلات', flex: 1, minWidth: 95,
   valueFormatter: ({ value }) => formatAmount(value),
   cellStyle: ({ data }) => {
-    const complete = data.batchedQuantity === data.quantity;
+    const complete = data.batchedQuantity === data.units;
     return { ...NUMBER_CELL, color: complete ? GAIN_COLOR : LOSS_COLOR };
   },
 };
 
-const lineColumns = ({ batchesPhase, isPosted, onDelete }) => [
+const lineColumns = ({ batchesPhase, isPosted, onDelete, discountLabel }) => [
   textColumn('productName', 'الصنف', { flex: 2, minWidth: 140 }),
   amountColumn('quantity', 'الكمية', 85),
+  amountColumn('bonusQuantity', 'البونص', 90),
   ...(batchesPhase ? [batchedColumn] : []),
   amountColumn('publicPrice', 'سعر الجمهور', 85),
-  amountColumn('discountPercent', 'الخصم %'),
-  amountColumn('netAmount', 'الصافي', 95),
+  amountColumn('discountPercent', discountLabel, 120),
+  amountColumn('netAmount', 'الصافي بدون ضريبة', 110),
   amountColumn('vatPercent', 'الضريبة %', 100),
   amountColumn('vatAmount', 'الضريبة', 85),
-  amountColumn('unitCost', 'تكلفة الوحدة', 95),
+  amountColumn('unitCost', 'تكلفة الوحدة بدون ضريبة', 120),
+  amountColumn('costDiscountPercent', 'خصم التكلفة بدون ضريبة %', 120),
   ...deleteColumn(isPosted, onDelete),
 ];
 
@@ -153,6 +165,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
 
   const productRef = useRef(null);
   const quantityRef = useRef(null);
+  const bonusRef = useRef(null);
   const discountRef = useRef(null);
   const okRef = useRef(null);
   const batchProductRef = useRef(null);
@@ -175,7 +188,9 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       doc.sendToDraft('/post', 'POST');
     }
   };
-  const batchesIncomplete = lines.some((line) => line.batchedQuantity !== line.quantity);
+  const batchesIncomplete = lines.some((line) => line.batchedQuantity !== line.units);
+  // The discount's meaning follows the supplier's VAT method: a new invoice's supplier has the default one
+  const discountLabel = purchaseDiscountLabel(invoice ? invoice.vatMethod : DEFAULT_VAT_METHOD);
   // The batch row's products: the invoice's, with their barcodes for a scanner
   const batchProductOptions = useMemo(() => products.options.filter(
     (option) => lines.some((line) => line.productId === option.value)), [products.options, lines]);
@@ -198,7 +213,8 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
 
   /** A product's line into the entry row, to change it; OK then replaces it (its batches stay). */
   const editLine = (line) => lineRow.fill({
-    productId: line.productId, quantity: line.quantity, discountPercent: line.discountPercent,
+    productId: line.productId, quantity: line.quantity,
+    bonusQuantity: line.bonusQuantity === '0' ? '' : line.bonusQuantity, discountPercent: line.discountPercent,
   }, quantityRef);
 
   /** Deletes a product's line, with its batches: asked first when it has some. */
@@ -288,7 +304,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       onClick: () => doc.sendToDraft('/batches-phase', 'POST'),
     };
 
-  const lineColumnDefs = lineColumns({ batchesPhase, isPosted, onDelete: deleteLine });
+  const lineColumnDefs = lineColumns({ batchesPhase, isPosted, onDelete: deleteLine, discountLabel });
   const batchColumnDefs = batchColumns({
     isPosted, onDelete: (row) => doc.sendToDraft(`/batches/${row.id}`, 'DELETE'),
   });
@@ -343,18 +359,22 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       onProduct={scannedIntoEntryRow} />}
 
     {/* Phase 1, the products: one at a time; Enter moves to the next field */}
-    {editable && <EntryRow fieldRefs={[productRef, quantityRef, discountRef, okRef]}>
+    {editable && <EntryRow fieldRefs={[productRef, quantityRef, bonusRef, discountRef, okRef]}>
       <ProductField productRef={productRef} options={products.options} value={lineRow.entry.productId}
         onChange={lineRow.setField('productId')} error={lineRow.errors.productId} />
       <EntryField label="الكمية" kind="numeric" value={lineRow.entry.quantity} onChange={lineRow.setField('quantity')}
         inputRef={quantityRef} error={lineRow.errors.quantity} />
-      <EntryField label="الخصم %" kind="decimal" value={lineRow.entry.discountPercent}
-        onChange={lineRow.setField('discountPercent')} inputRef={discountRef} error={lineRow.errors.discountPercent} />
+      <EntryField label="البونص" kind="numeric" value={lineRow.entry.bonusQuantity}
+        onChange={lineRow.setField('bonusQuantity')} inputRef={bonusRef} error={lineRow.errors.bonusQuantity}
+        minWidth={70} />
+      <EntryField label={discountLabel} kind="decimal" value={lineRow.entry.discountPercent}
+        onChange={lineRow.setField('discountPercent')} inputRef={discountRef} error={lineRow.errors.discountPercent}
+        minWidth={190} />
       <OkButton okRef={okRef} onClick={saveLine} updating={editingExistingLine} />
     </EntryRow>}
     <LinesGrid rows={lines} columnDefs={lineColumnDefs} readOnly={isPosted} onEdit={editLine} minHeight={120}
       emptyText={doc.isNew ? NEW_DOCUMENT_HINT
-        : 'أدخل أصناف الفاتورة: الصنف والكمية والخصم ثم OK؛ ثم انتقل إلى إدخال التشغيلات'} />
+        : 'أدخل أصناف الفاتورة: الصنف والكمية والبونص والخصم ثم OK؛ ثم انتقل إلى إدخال التشغيلات'} />
 
     {/* Phase 2, their batches, once the products are entered */}
     {batchesPhase && <SideBySide>
@@ -385,7 +405,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
       onDeleteDraft={deleteThisDraft} onNew={newInvoice}
       onPrint={invoice ? () => openPrintout('purchase-invoice', invoice.id) : undefined}>
-      <Total label="الصافي" value={invoice?.netTotal ?? '0'} />
+      <Total label="الصافي بدون ضريبة" value={invoice?.netTotal ?? '0'} />
       <Total label="الضريبة" value={invoice?.vatTotal ?? '0'} />
       {invoice && isNonZero(invoice.roundingDifference) &&
         <Total label="فرق التقريب" value={invoice.roundingDifference} />}

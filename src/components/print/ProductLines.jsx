@@ -13,21 +13,30 @@ export const hasVatLines = (lines) => lines.some((line) => Big(line.vatPercent).
  * A document's products (a sales invoice's or return's): one row each, then a row under it with the batches it takes or
  * brings back and their expiry dates. Column titles repeat on every page; a product and its batches aren't split.
  *
- * @param lines     [{ id, productName, quantity, publicPrice, discountPercent, vatPercent, netAmount }]
- * @param batchesOf the line's batches: [{ key, batchNumber, expiryDate, quantity }]; a batch's quantity is printed
- *                  when the line has more than one
- * @param hasVat    whether to print the VAT column (hasVatLines)
+ * @param lines           [{ id, productName, quantity, publicPrice, discountPercent, vatPercent, netAmount }]
+ * @param batchesOf       the line's batches: [{ key, batchNumber, expiryDate, quantity }]; a batch's quantity is
+ *                        printed when the line has more than one
+ * @param hasVat          whether to print the VAT column (hasVatLines)
+ * @param discountHeader  the discount column's title
+ * @param afterQuantity   more columns after the quantity: [{ key, header, cell: (line) => content }]
+ * @param beforeValue     more columns before the value, as afterQuantity
  */
-export function ProductLines({ lines, batchesOf, hasVat }) {
+export function ProductLines({
+  lines, batchesOf, hasVat, discountHeader = 'خصم %', afterQuantity = [], beforeValue = [],
+}) {
+  // Every column but the line's number, which the batches' row leaves empty
+  const columnCount = 5 + (hasVat ? 1 : 0) + afterQuantity.length + beforeValue.length;
   return <table className="lines">
     <thead>
       <tr>
         <th>م</th>
         <th>الصنف</th>
         <th>الكمية</th>
+        {afterQuantity.map((column) => <th key={column.key}>{column.header}</th>)}
         <th>سعر الجمهور</th>
-        <th>خصم %</th>
+        <th>{discountHeader}</th>
         {hasVat && <th>ض %</th>}
+        {beforeValue.map((column) => <th key={column.key}>{column.header}</th>)}
         <th>القيمة</th>
       </tr>
     </thead>
@@ -38,14 +47,16 @@ export function ProductLines({ lines, batchesOf, hasVat }) {
           <td className="number">{index + 1}</td>
           <td>{line.productName}</td>
           <td className="number"><Num value={line.quantity} /></td>
+          {afterQuantity.map((column) => <td key={column.key} className="number">{column.cell(line)}</td>)}
           <td className="number"><Amount value={line.publicPrice} /></td>
           <td className="number"><Num value={line.discountPercent} /></td>
           {hasVat && <td className="number"><Num value={line.vatPercent} /></td>}
+          {beforeValue.map((column) => <td key={column.key} className="number">{column.cell(line)}</td>)}
           <td className="number"><Amount value={line.netAmount} /></td>
         </tr>
         {batches.length > 0 && <tr className="batches">
           <td />
-          <td colSpan={hasVat ? 6 : 5}>
+          <td colSpan={columnCount}>
             {batches.map((batch, batchIndex) => <span key={batch.key}>
               {batchIndex > 0 && '، '}
               تشغيلة <bdi dir="ltr">{batch.batchNumber}</bdi> صلاحية <bdi dir="ltr">{formatExpiry(batch.expiryDate)}</bdi>

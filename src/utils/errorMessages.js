@@ -18,6 +18,9 @@ export const ERROR_MESSAGES = Object.freeze({
   PRODUCT_FIELD_FIXED:
     'لا يمكن تغيير "{field}" للصنف "{productName}" بعد أن صارت له حركات مخزون؛ أضف صنفاً جديداً بالقيمة الجديدة (ويمكن أن يحمل نفس الباركود)',
   GTIN_INVALID: 'القيمة في "{field}" ليست GTIN صحيحاً: 8 أو 12 أو 13 أو 14 رقماً، آخرها رقم التحقق',
+  SUPPLEMENT_VAT_REQUIRED: 'المكملات الغذائية لها ضريبة: أدخل "{field}" أكبر من صفر',
+  SUPPLEMENT_MINIMUM_DISCOUNT_REQUIRED:
+    'المكملات الغذائية تحسب ضريبتها من سعر الجمهور بعد أقل خصم بيع: أدخل "{field}" أكبر من صفر',
   FIELD_VALUE_TAKEN: 'القيمة المدخلة في "{field}" موجودة في سجل آخر',
   FIELD_TOO_LONG: 'النص في الحقل "{field}" أطول من المسموح (الحد الأقصى {maxLength} حرف)',
   FIELD_INVALID_CHOICE: 'اختيار غير صحيح في الحقل "{field}"',
@@ -145,6 +148,8 @@ export const ERROR_MESSAGES = Object.freeze({
   DISCOUNT_INVALID: 'نسبة الخصم غير صحيحة (من 0 إلى 100، والحد الأقصى 3 أرقام عشرية)',
   DISCOUNT_REQUIRED: 'أدخل نسبة الخصم',
   STOCK_LINE_VALUE_TOO_LARGE: 'قيمة سطر "{productName}" أكبر من المسموح',
+  BONUS_INVALID: 'البونص عدد صحيح من الوحدات، صفر أو أكثر',
+  VAT_OVER_PRICE: 'ضريبة سطر "{productName}" أكبر من قيمته بعد الخصم: الخصم أكبر من أن تبقى له قيمة بدون ضريبة',
   BATCH_NUMBER_REQUIRED: 'أدخل رقم التشغيلة',
   BATCH_NUMBER_TOO_LONG: 'رقم التشغيلة أطول من المسموح (الحد الأقصى {maxLength} حرف)',
   BATCH_EXPIRY_REQUIRED: 'أدخل تاريخ صلاحية التشغيلة',
@@ -217,6 +222,8 @@ export const ERROR_MESSAGES = Object.freeze({
     'لا يوجد في المخزن من "{productName}" (التشغيلة "{batchNumber}") إلا {available}: لا يمكن إرجاع أكثر من ذلك',
   PURCHASE_RETURN_EXCEEDS_INVOICE:
     'لا يمكن إرجاع أكثر من {available} من "{productName}" (التشغيلة "{batchNumber}") من هذه الفاتورة',
+  PURCHASE_RETURN_BONUS_LINE_PARTLY:
+    '"{productName}" جاء في الفاتورة ببونص: يُرتجع كله ({units} وحدة) في مرتجع واحد أو لا يُرتجع، وفي المرتجع منه {returning}',
   BATCH_NOT_FOUND: 'التشغيلة "{batchNumber}" غير موجودة',
   // sales invoices (SalesInvoiceService)
   CUSTOMER_REQUIRED: 'حدّد العميل',
@@ -246,6 +253,8 @@ export const ERROR_MESSAGES = Object.freeze({
   SALES_RETURN_NOT_ON_INVOICE: 'لم تُسحب التشغيلة "{batchNumber}" من "{productName}" في هذه الفاتورة',
   SALES_RETURN_EXCEEDS_INVOICE: 'المتاح للإرجاع من التشغيلة "{batchNumber}" للصنف "{productName}" {available} فقط',
   SALES_RETURN_COST_REQUIRED: 'أدخل خصم التكلفة لـ "{productName}"',
+  SALES_RETURN_COST_UNDER_VAT:
+    'تكلفة "{productName}" بخصم التكلفة المدخل أقل من ضريبة الوحدة: خصم التكلفة (شامل الضريبة) أكبر من أن تبقى للبضاعة قيمة',
   // stock transfers (StockTransferService)
   STOCK_TRANSFER_NOT_FOUND: 'التحويل المخزني رقم {transferId} غير موجود',
   STOCK_TRANSFER_POSTED: 'التحويل المخزني رقم {transferId} مُرحَّل ولا يمكن تعديله؛ صحّحه بتحويل عكسي',
@@ -307,6 +316,8 @@ export const ERROR_MESSAGES = Object.freeze({
   MIGRATION_PERCENT_INVALID:
     'الصف {row}، العمود {column} ({field}): يجب أن يكون نسبة من 0 إلى 100، لا تزيد خاناتها العشرية على {decimals}',
   MIGRATION_GTIN_INVALID: 'الصف {row}، العمود {column} ({field}): ليس GTIN صحيحاً: 8 أو 12 أو 13 أو 14 رقماً، آخرها رقم التحقق',
+  MIGRATION_SUPPLEMENT_MINIMUM_REQUIRED:
+    'الصف {row}، العمود {column} ({field}): الصنف الخاضع للضريبة (مكملات غذائية) يحتاج أقل خصم بيع أكبر من 0، تحسب منه ضريبته',
   MIGRATION_YES_NO_INVALID: 'الصف {row}، العمود {column} ({field}): يجب أن يكون نعم أو لا',
   MIGRATION_NAME_NOT_FOUND: 'الصف {row}، العمود {column} ({field}): لا يوجد "{value}"؛ أضفه أولاً من ورقته أو من شاشة إدخاله',
   MIGRATION_VALUE_REPEATED: 'الصف {row}، العمود {column} ({field}): "{value}" مكرر في الملف، ورد أولاً في الصف {firstRow}',

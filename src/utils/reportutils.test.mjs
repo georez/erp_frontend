@@ -328,6 +328,21 @@ test('the total row counts every row without skipRowsWhere, and empty cells as n
   assert.deepEqual(totalsRow([], totals), { name: 'T', value: '0' });
 });
 
+test('a discount column totals as the same discount of the totals, not their sum', () => {
+  const totals = {
+    label: 'T', labelColumn: 'name', columns: ['public', 'cost', 'vat'],
+    discounts: { cost_discount: { amounts: ['cost', 'vat'], of: 'public' } },
+  };
+  // (60 + 10 + 30 + 5) of 100 + 50: 30% off
+  const rows = [
+    { public: '100', cost: '60', vat: '10', cost_discount: '30' },
+    { public: '50', cost: '30', vat: '5', cost_discount: '30' },
+  ];
+  assert.deepEqual(totalsRow(rows, totals),
+    { name: 'T', public: '150', cost: '90', vat: '15', cost_discount: '30' });
+  assert.equal(totalsRow([{ public: '0', cost: '0', vat: '0' }], totals).cost_discount, null, 'nothing to be off');
+});
+
 test('with countRows the label gives the number of rows counted', () => {
   const rows = [
     { account_name: 'Assets', is_parent: true, debit: '1', credit: '0' },

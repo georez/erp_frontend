@@ -74,6 +74,15 @@ export function checkQuantity(text) {
   return { quantity };
 }
 
+/** A bonus that may be left empty: zero or more whole units. { bonus } (null for none) or { error }. */
+export function checkBonus(text) {
+  if (isBlank(text)) {
+    return { bonus: null };
+  }
+  const bonus = parseWholeUnits(text);
+  return bonus == null ? { error: 'عدد صحيح من الوحدات' } : { bonus };
+}
+
 /** A counted quantity: zero or more whole units. { quantity } or { error }. */
 export function checkCountedQuantity(text) {
   if (isBlank(text)) {

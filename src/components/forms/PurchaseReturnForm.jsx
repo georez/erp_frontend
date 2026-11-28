@@ -1,6 +1,6 @@
 'use client';
 
-import { TextField } from '@mui/material';
+import { Alert, TextField } from '@mui/material';
 import useSWR from 'swr';
 import { useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
@@ -22,6 +22,7 @@ import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
+import { DEFAULT_VAT_METHOD, purchaseReturnDiscountLabel } from '@/utils/vatMethods';
 
 /*
  * The purchase return document: stock sent back to a supplier.
@@ -30,6 +31,10 @@ import { openPrintout } from '@/components/print/printPages';
  * on: when its number is left, the supplier and warehouse become the invoice's, the products and batches to choose from
  * are the invoice's (with units left to return), each unit is credited at what it cost on the invoice, and the
  * discount field is off. Without one, the batches are those the warehouse has.
+ *
+ * Against an invoice, a line that came with a bonus goes back whole (all its quantity and bonus, in this return) or not
+ * at all: until the return's lines of it add up to its units, it's named in a warning and posting is off. Without an
+ * invoice, the discount typed includes the VAT, under the supplier's VAT method (خصم ثم خصم).
  *
  * Then the entry row sends one line at a time: a product, its batch (number and expiry date, chosen together by typing
  * part of either), the quantity and a discount. Posting takes the goods out of their batch, debits the supplier with
@@ -128,14 +133,14 @@ const stockValueColumn = {
   },
 };
 
-const gridColumns = (isPosted, onDelete) => [
+const gridColumns = (isPosted, onDelete, discountLabel) => [
   textColumn('productName', 'الصنف', { flex: 2, minWidth: 140 }),
   textColumn('batchNumber', 'التشغيلة'),
   expiryColumn(),
   amountColumn('quantity', 'الكمية', 85),
   amountColumn('publicPrice', 'السعر', 85),
-  amountColumn('discountPercent', 'الخصم %'),
-  amountColumn('netAmount', 'الصافي', 95),
+  amountColumn('discountPercent', discountLabel, 120),
+  amountColumn('netAmount', 'الصافي بدون ضريبة', 110),
   amountColumn('vatPercent', 'الضريبة %', 100),
   amountColumn('vatAmount', 'الضريبة', 85),
   stockValueColumn,
@@ -273,7 +278,11 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
     await reloadBatches();
   };
 
-  const columnDefs = gridColumns(isPosted, (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'));
+  // The discount's meaning follows the VAT method: a new return's supplier has the default one
+  const vatMethod = purchaseReturn ? purchaseReturn.vatMethod : DEFAULT_VAT_METHOD;
+  const columnDefs = gridColumns(isPosted, (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'),
+    purchaseReturnDiscountLabel(vatMethod, againstInvoice));
+  const partBonusLines = purchaseReturn?.partBonusLines ?? [];
 
   /** A scan's product into the entry row: to pick its batch and enter its line. */
   const scannedIntoEntryRow = (productId) => {
@@ -305,6 +314,10 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
 
     <DocumentAlerts loadError={doc.loadError} optionsError={suppliers.error ?? warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
+    {isDraft && partBonusLines.length > 0 && <Alert severity="warning">
+      {partBonusLines.map((line) => `«${line.productName}» جاء في الفاتورة ببونص: يُرتجع كله (${line.quantity} + `
+        + `${line.bonusQuantity} بونص = ${line.units}) أو لا يُرتجع، وفي المرتجع منه الآن ${line.returning}`).join('؛ ')}
+    </Alert>}
 
     {editable && <ScanBox products={products.options} rows={purchaseReturn ? serialRows : null}
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
@@ -320,9 +333,10 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
         noOptionsText={noBatchesText()} onChange={chooseBatch} />
       <EntryField label="الكمية" kind="numeric" value={entry.quantity} onChange={setField('quantity')}
         inputRef={quantityRef} error={entryRow.errors.quantity} />
-      <EntryField label="الخصم %" kind="decimal" placeholder={againstInvoice ? 'من الفاتورة' : '0'}
-        disabled={againstInvoice} value={againstInvoice ? '' : entry.discountPercent}
-        onChange={setField('discountPercent')} inputRef={discountRef} error={entryRow.errors.discountPercent} />
+      <EntryField label={againstInvoice ? 'الخصم %' : purchaseReturnDiscountLabel(vatMethod, false)} kind="decimal"
+        placeholder={againstInvoice ? 'من الفاتورة' : '0'} disabled={againstInvoice}
+        value={againstInvoice ? '' : entry.discountPercent} onChange={setField('discountPercent')}
+        inputRef={discountRef} error={entryRow.errors.discountPercent} minWidth={150} />
       <OkButton okRef={okRef} onClick={saveEntry} updating={editingExistingLine} />
     </EntryRow>}
 
@@ -334,13 +348,17 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
       onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
-      // Not while the goods' cost isn't known: a line's stock isn't enough to return (posting would refuse it)
-      nextStep={{ onClick: postReturn, disabled: lines.length === 0 || purchaseReturn?.stockValue == null }}
+      // Not while the goods' cost isn't known (a line's stock isn't enough to return), nor while a line with a bonus
+      // goes back only in part: posting would refuse either
+      nextStep={{
+        onClick: postReturn,
+        disabled: lines.length === 0 || purchaseReturn?.stockValue == null || partBonusLines.length > 0,
+      }}
       onDeleteDraft={deleteThisDraft} onNew={newReturn}
       onPrint={purchaseReturn ? () => openPrintout('purchase-return', purchaseReturn.id) : undefined}>
       <Total label="تكلفة البضاعة" value={purchaseReturn ? purchaseReturn.stockValue : '0'} />
       <Total label="فرق السعر" value={purchaseReturn ? purchaseReturn.priceDifference : '0'} />
-      <Total label="الصافي" value={purchaseReturn?.netTotal ?? '0'} />
+      <Total label="الصافي بدون ضريبة" value={purchaseReturn?.netTotal ?? '0'} />
       <Total label="الضريبة" value={purchaseReturn?.vatTotal ?? '0'} />
       {purchaseReturn && isNonZero(purchaseReturn.roundingDifference) &&
         <Total label="فرق التقريب" value={purchaseReturn.roundingDifference} />}

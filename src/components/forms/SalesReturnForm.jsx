@@ -26,6 +26,7 @@ import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
 
 /*
  * The sales return document: stock a customer sends back.
@@ -36,7 +37,8 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
  * amounts and comes back at its cost on the invoice. Without one, a line names its batch (number and expiry date) and
  * is credited at the discount a sale would get (another only for a user who may change discounts; either is asked
  * about first when it's under the product's minimum); its goods come back at the cost entered as a discount off the
- * public price, which every line must have (the warehouse's average is shown as a hint).
+ * public price, which every line must have (the warehouse's average is shown as a hint). Both discounts include the VAT,
+ * as a sale's (خصم ثم خصم): the goods come back at the cost less the VAT a unit carries, shown again as a discount.
  *
  * Optionally, the serials of a line's pieces that have one (السيريالات), at most its quantity: against an invoice, ones
  * it sold from that batch; without one, new serials or ones coming back into their own batch.
@@ -147,7 +149,7 @@ function checkEntry(entry, againstInvoice) {
 
 /** What the goods cost; unknown (posting refuses it) for a line saved without its cost, before it was required. */
 const stockValueColumn = {
-  ...amountColumn('stockValue', 'التكلفة', 95),
+  ...amountColumn('stockValue', 'التكلفة بدون ضريبة', 110),
   valueFormatter: ({ value }) => (value == null ? 'غير معروفة' : formatAmount(value)),
   cellStyle: ({ value }) => ({ ...NUMBER_CELL, color: value == null ? LOSS_COLOR : 'inherit' }),
 };
@@ -158,12 +160,13 @@ const gridColumns = ({ againstInvoice, isPosted, onDelete }) => [
   expiryColumn(),
   amountColumn('quantity', 'الكمية', 80),
   amountColumn('publicPrice', 'السعر', 80),
-  amountColumn('discountPercent', 'الخصم %', 80),
-  amountColumn('netAmount', 'الصافي', 95),
+  amountColumn('discountPercent', SALES_DISCOUNT_LABEL, 110),
+  amountColumn('netAmount', 'الصافي بدون ضريبة', 110),
   amountColumn('vatPercent', 'الضريبة %', 80),
   amountColumn('vatAmount', 'الضريبة', 85),
-  ...(againstInvoice ? [] : [amountColumn('costDiscountPercent', 'خصم التكلفة %', 95)]),
+  ...(againstInvoice ? [] : [amountColumn('costDiscountPercent', 'خصم التكلفة شامل الضريبة %', 120)]),
   stockValueColumn,
+  amountColumn('costDiscountWithoutVatPercent', 'خصم التكلفة بدون ضريبة %', 120),
   ...deleteColumn(isPosted, onDelete, (row) => `${row.productName} ${row.batchNumber}`),
 ];
 
@@ -372,14 +375,15 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
       <EntryField label="الكمية" kind="numeric" value={entry.quantity} onChange={setField('quantity')}
         inputRef={quantityRef} error={entryRow.errors.quantity} />
       {!againstInvoice && <>
-        <EntryField label="الخصم %" kind="decimal" value={entry.discountPercent} onChange={setField('discountPercent')}
+        <EntryField label={SALES_DISCOUNT_LABEL} kind="decimal" value={entry.discountPercent}
+          onChange={setField('discountPercent')} minWidth={170}
           inputRef={discountRef} disabled={!mayChangeDiscounts} error={entryRow.errors.discountPercent}
           placeholder={discountItGets == null ? undefined : formatAmount(discountItGets)} />
-        <EntryField label="خصم التكلفة %" kind="decimal" value={entry.costDiscountPercent}
+        <EntryField label="خصم التكلفة شامل الضريبة %" kind="decimal" value={entry.costDiscountPercent}
           onChange={setField('costDiscountPercent')} inputRef={costDiscountRef}
-          error={entryRow.errors.costDiscountPercent} minWidth={110}
+          error={entryRow.errors.costDiscountPercent} minWidth={230}
           helperText={pricing ? (pricing.unitCost == null ? 'لا رصيد'
-            : `المتوسط ${formatAmount(pricing.averageDiscountPercent ?? '0')}%`) : undefined} />
+            : `المتوسط شامل الضريبة ${formatAmount(pricing.averageDiscountPercent ?? '0')}%`) : undefined} />
       </>}
       <OkButton okRef={okRef} onClick={saveEntry} updating={existingLine != null} />
     </EntryRow>}
@@ -395,8 +399,8 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
       nextStep={{ onClick: postReturn, disabled: !hasLines || salesReturn?.stockValue == null }}
       onDeleteDraft={deleteThisDraft} onNew={newReturn}
       onPrint={salesReturn ? () => openPrintout('sales-return', salesReturn.id) : undefined}>
-      <Total label="التكلفة" value={salesReturn ? salesReturn.stockValue : '0'} />
-      <Total label="الصافي" value={salesReturn?.netTotal ?? '0'} />
+      <Total label="التكلفة بدون ضريبة" value={salesReturn ? salesReturn.stockValue : '0'} />
+      <Total label="الصافي بدون ضريبة" value={salesReturn?.netTotal ?? '0'} />
       <Total label="الضريبة" value={salesReturn?.vatTotal ?? '0'} />
       {salesReturn && isNonZero(salesReturn.roundingDifference) &&
         <Total label="فرق التقريب" value={salesReturn.roundingDifference} />}

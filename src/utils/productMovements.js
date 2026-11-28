@@ -38,31 +38,35 @@ export const MOVEMENT_TABS = Object.freeze([
     totals: ['quantity_in', 'quantity_out'],
   },
   {
+    // The quantity is the units that came in, the bonus among them (shown without batches only)
     key: 'purchases', label: 'المشتريات', documentTypes: ['purchase_invoice'],
     columns: ['entry_datetime', 'document_id', 'warehouse_name', BATCH, ['party_name', 'المورد'],
-      'supplier_invoice_number', 'quantity', 'discount_percent', 'unit_price', 'net_amount', 'vat_amount',
+      'supplier_invoice_number', 'quantity', 'bonus_quantity', ['discount_percent', 'الخصم شامل البونص والضريبة %'],
+      'unit_price', 'net_amount', 'min_sales_discount_percent', 'vat_amount', 'unit_cost', 'cost_discount_percent',
       'description'],
-    totals: ['quantity', 'net_amount', 'vat_amount'],
+    totals: ['quantity', 'bonus_quantity', 'net_amount', 'vat_amount'],
   },
   {
     key: 'purchase-returns', label: 'مرتجعات المشتريات', documentTypes: ['purchase_return'],
     columns: ['entry_datetime', 'document_id', 'warehouse_name', BATCH, ['party_name', 'المورد'],
-      'against_invoice_id', 'quantity', 'discount_percent', 'unit_price', 'net_amount', 'vat_amount', 'value',
-      'cost_discount_percent', 'description'],
+      'against_invoice_id', 'quantity', 'discount_percent', 'unit_price', 'net_amount', 'min_sales_discount_percent',
+      'vat_amount', 'value', 'cost_discount_percent', 'description'],
     totals: ['quantity', 'net_amount', 'vat_amount', 'value'],
   },
   {
     key: 'sales', label: 'المبيعات', documentTypes: ['sales_invoice'],
     columns: ['entry_datetime', 'document_id', 'warehouse_name', BATCH, ['party_name', 'العميل'], 'quantity',
-      ['discount_percent', 'خصم البيع %'], 'unit_price', 'net_amount', 'vat_amount', 'value', 'cost_discount_percent',
-      'profit', 'description'],
+      ['discount_percent', 'خصم البيع شامل الضريبة %'], 'unit_price', 'net_amount', 'min_sales_discount_percent',
+      'vat_amount', 'value', 'cost_discount_percent', 'cost_discount_with_vat_percent', 'profit', 'description'],
     totals: ['quantity', 'net_amount', 'vat_amount', 'value', 'profit'],
   },
   {
+    // Without an invoice the cost discount with VAT is the one typed
     key: 'sales-returns', label: 'مرتجعات المبيعات', documentTypes: ['sales_return'],
     columns: ['entry_datetime', 'document_id', 'warehouse_name', BATCH, ['party_name', 'العميل'],
-      'against_invoice_id', 'quantity', ['discount_percent', 'خصم البيع %'], 'unit_price', 'net_amount',
-      'vat_amount', 'value', 'cost_discount_percent', 'description'],
+      'against_invoice_id', 'quantity', ['discount_percent', 'خصم البيع شامل الضريبة %'], 'unit_price', 'net_amount',
+      'min_sales_discount_percent', 'vat_amount', 'value', 'cost_discount_percent', 'cost_discount_with_vat_percent',
+      'description'],
     totals: ['quantity', 'net_amount', 'vat_amount', 'value'],
   },
   {
@@ -160,12 +164,14 @@ export function discountOff(amount, quantity, publicPrice) {
 /**
  * The summary tab: the balance before the period, each operation's documents, quantity and value at cost in it, what
  * came in and went out altogether, and the balance at its end. An operation with prices (a sale, a purchase, their
- * returns) also has its average discount off the public price; every operation has its cost as a discount.
+ * returns) also has its average discount off the public price, worked out from what was paid with the VAT as the
+ * documents' discounts are, and its cost as a discount with the VAT too; every operation has its cost (without VAT, as
+ * the stock is valued) as a discount.
  *
  * @param {Array<object>} rows  the report's rows
  * @returns {{publicPrice: string|null, opening: {quantity: string, value: string},
  *   operations: Array<{name: string, direction: 'in'|'out', documents: number, quantity: string, value: string,
- *     discountPercent: string|null, costDiscountPercent: string|null}>,
+ *     discountPercent: string|null, costDiscountPercent: string|null, costDiscountWithVatPercent: string|null}>,
  *   totalIn: {quantity: string, value: string}, totalOut: {quantity: string, value: string},
  *   closing: {quantity: string, value: string}}}  amounts as decimal text
  */
@@ -179,6 +185,8 @@ export function movementSummary(rows) {
     const quantity = sum(its, 'quantity');
     const value = sum(its, 'value');
     const priced = its.filter((row) => row.net_amount !== null && row.net_amount !== undefined);
+    const pricedQuantity = sum(priced, 'quantity');
+    const vat = sum(priced, 'vat_amount');
     return {
       name,
       direction,
@@ -186,8 +194,10 @@ export function movementSummary(rows) {
       quantity: plain(quantity),
       value: plain(value),
       discountPercent: priced.length > 0
-        ? discountOff(sum(priced, 'net_amount'), sum(priced, 'quantity'), publicPrice) : null,
+        ? discountOff(sum(priced, 'net_amount').add(vat), pricedQuantity, publicPrice) : null,
       costDiscountPercent: discountOff(value, quantity, publicPrice),
+      costDiscountWithVatPercent: priced.length > 0
+        ? discountOff(sum(priced, 'value').add(vat), pricedQuantity, publicPrice) : null,
     };
   });
 

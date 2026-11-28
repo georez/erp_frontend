@@ -64,10 +64,27 @@ test('the summary adds up each operation from the opening balance to the closing
   const sales = summary.operations.find(({ name }) => name === 'مبيعات');
   // 810 for 10 at 100: 19% off on average; cost 750, 25% off
   assert.deepEqual(sales, { name: 'مبيعات', direction: 'out', documents: 2, quantity: '10', value: '750',
-    discountPercent: '19', costDiscountPercent: '25' });
+    discountPercent: '19', costDiscountPercent: '25', costDiscountWithVatPercent: '25' });
   const transferIn = summary.operations.find(({ name }) => name === 'تحويل وارد');
   assert.equal(transferIn.discountPercent, null, 'a transfer has no price');
   assert.equal(transferIn.costDiscountPercent, '25');
+  assert.equal(transferIn.costDiscountWithVatPercent, null);
+});
+
+test("a supplement's discounts hold its VAT, and its cost shows with the VAT and without", () => {
+  // 12 bought at 30% VAT included (840, of which 132.6315792 VAT); 3 sold at 25% (225, of which 33.1578948 VAT)
+  const summary = movementSummary([
+    { row_order: 0, operation: 'رصيد أول المدة', quantity: '0', value: '0', public_price: '100' },
+    { row_order: 1, document_type: 'purchase_invoice', document_id: '1', operation: 'مشتريات', direction: 'in',
+      quantity: '12', value: '707.3684208', net_amount: '707.3684208', vat_amount: '132.6315792' },
+    { row_order: 1, document_type: 'sales_invoice', document_id: '2', operation: 'مبيعات', direction: 'out',
+      quantity: '3', value: '176.8421052', net_amount: '191.8421052', vat_amount: '33.1578948' },
+  ]);
+  const operation = (name) => summary.operations.find((candidate) => candidate.name === name);
+  assert.deepEqual([operation('مشتريات').discountPercent, operation('مشتريات').costDiscountPercent],
+    ['30', '41.053']);
+  assert.deepEqual([operation('مبيعات').discountPercent, operation('مبيعات').costDiscountPercent,
+    operation('مبيعات').costDiscountWithVatPercent], ['25', '41.053', '30']);
 });
 
 test('every operation is in the summary, in its order, even without movements', () => {
@@ -77,7 +94,7 @@ test('every operation is in the summary, in its order, even without movements', 
   assert.deepEqual(summary.operations.map(({ direction }) => direction),
     ['in', 'in', 'in', 'in', 'in', 'out', 'out', 'out', 'out']);
   assert.deepEqual(summary.operations[0], { name: 'رصيد افتتاحي', direction: 'in', documents: 0, quantity: '0',
-    value: '0', discountPercent: null, costDiscountPercent: null });
+    value: '0', discountPercent: null, costDiscountPercent: null, costDiscountWithVatPercent: null });
   assert.deepEqual(summary.closing, { quantity: '30', value: '2250' });
 });
 

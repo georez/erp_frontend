@@ -137,8 +137,11 @@ function DateTimePickerAdapter({ field, value, setFormValues, isValid, setIsVali
 }
 
 /** One field, by its validationType; nothing for a type no field is made for. */
-function FormField({ field, formValues, setFormValues, isValid, setIsValid, tryToSubmit }) {
-  const stored = formValues[field.fieldName];
+function FormField({ field: formField, formValues, fixedValues, setFormValues, isValid, setIsValid, tryToSubmit }) {
+  // A field the form's other values fix is shown disabled at that value (fixedFieldValues)
+  const isFixed = Object.hasOwn(fixedValues, formField.fieldName);
+  const field = isFixed ? { ...formField, disabled: true } : formField;
+  const stored = isFixed ? fixedValues[field.fieldName] : formValues[field.fieldName];
   const fieldProps = { field, setFormValues, isValid: !!isValid[field.fieldName], setIsValid, tryToSubmit };
 
   switch (field.validationType) {
@@ -166,10 +169,14 @@ function FormField({ field, formValues, setFormValues, isValid, setIsValid, tryT
  *
  * @param formFields  the fields' metadata (fieldName, displayName, validationType, validation, required, ...)
  * @param formValues  the values, by field name; each field keeps its own there
+ * @param fixedValues the fields the other values fix, by field name: shown disabled at that value, kept so
  * @param isValid     each field's validity, by field name, kept by the fields once changed
  * @param tryToSubmit true once the form tried to save: every invalid field shows its error
  */
-export default function FormFields({ formFields, formValues, setFormValues, isValid, setIsValid, tryToSubmit }) {
+export default function FormFields({
+  formFields, formValues, fixedValues = {}, setFormValues, isValid, setIsValid, tryToSubmit,
+}) {
   return formFields.map((field) => <FormField key={field.fieldName} field={field} formValues={formValues}
-    setFormValues={setFormValues} isValid={isValid} setIsValid={setIsValid} tryToSubmit={tryToSubmit} />);
+    fixedValues={fixedValues} setFormValues={setFormValues} isValid={isValid} setIsValid={setIsValid}
+    tryToSubmit={tryToSubmit} />);
 }

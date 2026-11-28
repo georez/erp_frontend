@@ -3,6 +3,7 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
+import { DISCOUNT_THEN_DISCOUNT } from '@/utils/vatMethods';
 import PrintDocument, { Signatures } from './PrintDocument';
 import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 
@@ -27,6 +28,7 @@ export default function PurchaseReturnPrint({ id }) {
     ] : []}>
     {purchaseReturn && <>
       <ProductLines lines={purchaseReturn.lines} hasVat={hasVat}
+        discountHeader={purchaseReturn.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
         batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]} />
       <div className="summary">
         <DocumentTotals document={purchaseReturn} hasVat={hasVat} balances={{

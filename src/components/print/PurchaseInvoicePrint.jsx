@@ -3,14 +3,15 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
-import PrintDocument, { Signatures } from './PrintDocument';
+import { DISCOUNT_THEN_DISCOUNT } from '@/utils/vatMethods';
+import PrintDocument, { Amount, Num, Signatures } from './PrintDocument';
 import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 
 /**
  * A purchase invoice's printout (GET /api/purchase-invoices/{id}/print), as the sales invoice's: each product's line
- * with its batches and their expiry dates, the totals, the total in words, and the supplier's balance before and
- * after it. It names the supplier's own invoice number and date when it has them. The warehouse keeper signs for the
- * goods.
+ * with its bonus, what a unit cost without VAT, its batches and their expiry dates, the totals, the total in words, and
+ * the supplier's balance before and after it. The discount is named by the supplier's VAT method. It names the
+ * supplier's own invoice number and date when it has them. The warehouse keeper signs for the goods.
  */
 export default function PurchaseInvoicePrint({ id }) {
   const { data, error } = useSWR(`/api/purchase-invoices/${id}/print`, fetchJson, { revalidateOnFocus: false });
@@ -29,6 +30,11 @@ export default function PurchaseInvoicePrint({ id }) {
     ] : []}>
     {invoice && <>
       <ProductLines lines={invoice.lines} hasVat={hasVat}
+        discountHeader={invoice.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
+        afterQuantity={[{ key: 'bonus', header: 'بونص', cell: (line) => <Num value={line.bonusQuantity} /> }]}
+        beforeValue={[{
+          key: 'unitCost', header: 'تكلفة الوحدة بدون ض', cell: (line) => <Amount value={line.unitCost} />,
+        }]}
         batchesOf={(line) => line.batches.map((batch) => ({ key: batch.id, ...batch }))} />
       <div className="summary">
         <DocumentTotals document={invoice} hasVat={hasVat} balances={{

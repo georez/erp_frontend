@@ -14,7 +14,7 @@ const WAREHOUSE_COLUMNS = [
   { name: 'reserved_quantity', label: 'محجوز', inputType: 'number' },
   { name: 'free_quantity', label: 'متاح للبيع', inputType: 'number' },
   { name: 'serialized_quantity', label: 'منها بسيريال', inputType: 'number' },
-  { name: 'average_discount_percent', label: 'متوسط الخصم %', inputType: 'number' },
+  { name: 'average_discount_percent', label: 'متوسط خصم التكلفة بدون ضريبة %', inputType: 'number' },
   { name: 'average_cost', label: 'متوسط تكلفة الوحدة', inputType: 'number' },
   { name: 'value', label: 'القيمة بالتكلفة', inputType: 'number', format: 'amount' },
   { name: 'public_value', label: 'القيمة بسعر الجمهور', inputType: 'number', format: 'amount' },
@@ -76,9 +76,10 @@ function OperationsTable({ title, operations, total }) {
           <TableCell sx={{ fontWeight: 'bold' }}>العملية</TableCell>
           <TableCell sx={{ fontWeight: 'bold' }}>المستندات</TableCell>
           <TableCell sx={{ fontWeight: 'bold' }}>الكمية</TableCell>
-          <TableCell sx={{ fontWeight: 'bold' }}>القيمة بالتكلفة</TableCell>
-          <TableCell sx={{ fontWeight: 'bold' }}>الخصم %</TableCell>
-          <TableCell sx={{ fontWeight: 'bold' }}>خصم التكلفة %</TableCell>
+          <TableCell sx={{ fontWeight: 'bold' }}>القيمة بالتكلفة بدون ضريبة</TableCell>
+          <TableCell sx={{ fontWeight: 'bold' }}>الخصم شامل الضريبة %</TableCell>
+          <TableCell sx={{ fontWeight: 'bold' }}>خصم التكلفة بدون ضريبة %</TableCell>
+          <TableCell sx={{ fontWeight: 'bold' }}>خصم التكلفة شامل الضريبة %</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -90,6 +91,9 @@ function OperationsTable({ title, operations, total }) {
           <TableCell sx={AMOUNT_CELL}><Amount>{formatAmount(operation.value)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{percentText(operation.discountPercent)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{percentText(operation.costDiscountPercent)}</Amount></TableCell>
+          <TableCell sx={AMOUNT_CELL}>
+            <Amount>{percentText(operation.costDiscountWithVatPercent)}</Amount>
+          </TableCell>
         </TableRow>)}
       </TableBody>
       <TableFooter>
@@ -98,6 +102,7 @@ function OperationsTable({ title, operations, total }) {
           <TableCell />
           <TableCell sx={AMOUNT_CELL}><Amount>{quantityText(total.quantity)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{formatAmount(total.value)}</Amount></TableCell>
+          <TableCell />
           <TableCell />
           <TableCell />
         </TableRow>

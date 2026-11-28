@@ -10,6 +10,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
+import { fixedFieldValues } from '@/utils/fixedFields';
 import { validateFormField } from '@/utils/formValidation';
 import { sendOrShowError } from '@/utils/sendOrShowError';
 import { useUpdateOpenForms } from '@/utils/useUpdateSearchParams';
@@ -160,6 +161,7 @@ export default function SchemaCrud({ schemaName, entityId, formTitle, formId }) 
       {fieldsReady && <FormFields
         formFields={metadata.fields}
         formValues={formValues}
+        fixedValues={fixedFieldValues(schemaName, formValues)}
         setFormValues={setFormValues}
         isValid={isValid}
         setIsValid={setIsValid}

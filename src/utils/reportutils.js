@@ -1,5 +1,5 @@
 import { defaultOperators, toFullOption } from "react-querybuilder";
-import { Big } from "bigdecimal.js";
+import { Big, RoundingMode } from "bigdecimal.js";
 import { toAsciiDigits } from "./decimals.js";
 import { validateFormField } from "./formValidation.js";
 import { errorMessageFromBody } from "./errorMessages.js";
@@ -285,13 +285,28 @@ export const SORT_DIRECTIONS = Object.freeze([
   { value: 'desc', label: 'تنازلي' },
 ]);
 
+/** A column added up exactly over the rows, empty cells as nothing. */
+function columnSum(rows, column) {
+  let sum = Big(0);
+  for (const row of rows) {
+    const value = row[column];
+    if (value !== null && value !== undefined && value !== '') {
+      sum = sum.add(Big(String(value)));
+    }
+  }
+  return sum;
+}
+
 /**
  * The total row of a report (its metadata's totals): each total column added up exactly over the rows given (those the
  * grid shows after its filters), leaving out the rows whose skipRowsWhere column is true, and the label in the label
  * column, with the number of rows counted when countRows. Totals are plain decimal text, like the backend's numbers.
+ * A discount column (totals.discounts) isn't added up: it's the same discount of the totals, 100 − 100 × (its amounts
+ * added up) ÷ (its `of` added up), to 3 decimals; none when that's 0.
  *
  * @param {Array<object>} rows
- * @param {{label: string, labelColumn: string, columns: string[], skipRowsWhere?: string, countRows?: boolean}} totals
+ * @param {{label: string, labelColumn: string, columns: string[], skipRowsWhere?: string, countRows?: boolean,
+ *   discounts?: Object<string, {amounts: string[], of: string}>}} totals
  * @returns {object}
  */
 export function totalsRow(rows, totals) {
@@ -299,14 +314,17 @@ export function totalsRow(rows, totals) {
   const label = totals.countRows ? `${totals.label} (عدد الصفوف: ${countedRows.length})` : totals.label;
   const total = { [totals.labelColumn]: label };
   for (const column of totals.columns) {
-    let sum = Big(0);
-    for (const row of countedRows) {
-      const value = row[column];
-      if (value !== null && value !== undefined && value !== '') {
-        sum = sum.add(Big(String(value)));
-      }
+    total[column] = columnSum(countedRows, column).stripTrailingZeros().toPlainString();
+  }
+  for (const [column, { amounts, of }] of Object.entries(totals.discounts ?? {})) {
+    const whole = columnSum(countedRows, of);
+    if (whole.signum() === 0) {
+      total[column] = null;
+      continue;
     }
-    total[column] = sum.stripTrailingZeros().toPlainString();
+    const part = amounts.reduce((sum, amount) => sum.add(columnSum(countedRows, amount)), Big(0));
+    const paidPercent = part.multiply(Big(100)).divide(whole, 3, RoundingMode.HALF_UP);
+    total[column] = Big(100).subtract(paidPercent).stripTrailingZeros().toPlainString();
   }
   return total;
 }

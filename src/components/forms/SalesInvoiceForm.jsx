@@ -27,6 +27,7 @@ import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
 
 /*
  * The sales invoice document: stock sold to a customer, on credit.
@@ -36,8 +37,9 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
  *    for them).
  * 2. Its products: the entry row sends a product and the quantity the customer asked for. The backend sells as much
  *    of it as is free (unexpired stock less what other drafts hold), 0 when none is, and records what was asked for:
- *    the shortfall is demand for the shortages report. The discount is worked out by the backend (the product's
- *    average discount less the customer's tier's) and recorded; a user who may change discounts may type another. A
+ *    the shortfall is demand for the shortages report. The discount, VAT included (خصم ثم خصم: a unit's VAT comes
+ *    from the product's minimum discount), is worked out by the backend (the product's average cost with that VAT as a
+ *    discount, less the customer's tier's) and recorded; a user who may change discounts may type another. A
  *    discount under the product's minimum is asked about first. A draft reserves what its lines sold: the quantity
  *    shows what's free to sell, and what of it would be sold.
  * 3. Optionally, their batches (إدخال التشغيلات): batches named for some or all of a product's units, from the
@@ -98,9 +100,12 @@ function batchOptionsUrl(productId, warehouseId, invoiceId) {
   return `/api/sales-invoices/batch-options?${params}`;
 }
 
-/** What a unit sells for at the discount: price × (100 − discount) ÷ 100. */
-const unitPriceAt = (publicPrice, discountPercent) =>
-  Big(publicPrice).multiply(Big(100).subtract(Big(discountPercent))).divide(Big(100));
+/**
+ * What a unit sells for without VAT at the discount (VAT included): price × (100 − discount) ÷ 100 less the VAT a unit
+ * carries, as the cost is.
+ */
+const unitPriceAt = (publicPrice, discountPercent, vatPerUnit) =>
+  Big(publicPrice).multiply(Big(100).subtract(Big(discountPercent))).divide(Big(100)).subtract(Big(vatPerUnit));
 
 /** What a line requesting the quantity sells: as much of it as is free, none when nothing is (as the backend works out). */
 function soldOf(requested, available) {
@@ -168,7 +173,7 @@ const isShort = (line) => line.available != null && Big(line.quantity).compareTo
 const isUnmet = (line) => Big(line.quantity).compareTo(Big(line.requestedQuantity)) < 0;
 
 const unitPriceColumn = {
-  field: 'unitPrice', headerName: 'سعر الوحدة', flex: 1, minWidth: 90,
+  field: 'unitPrice', headerName: 'سعر الوحدة بدون ضريبة', flex: 1, minWidth: 110,
   valueFormatter: ({ value }) => formatAmount(value),
   cellStyle: ({ data }) => ({ ...NUMBER_CELL, ...(data.belowCost && { color: LOSS_COLOR, fontWeight: 700 }) }),
   tooltipValueGetter: ({ data }) => (data.belowCost ? 'تحت التكلفة' : undefined),
@@ -201,10 +206,11 @@ const lineColumns = ({ showsUnbatched, isPosted, readOnly, onDelete }) => [
   ...(isPosted ? [] : [availableColumn]),
   ...(showsUnbatched && !isPosted ? [batchedColumn] : []),
   amountColumn('publicPrice', 'سعر الجمهور', 85),
-  amountColumn('discountPercent', 'الخصم %', 80),
+  amountColumn('discountPercent', SALES_DISCOUNT_LABEL, 110),
   unitPriceColumn,
-  amountColumn('unitCost', 'تكلفة الوحدة', 90),
-  amountColumn('netAmount', 'الصافي', 95),
+  amountColumn('unitCost', 'تكلفة الوحدة بدون ضريبة', 110),
+  amountColumn('costDiscountPercent', 'خصم التكلفة شامل الضريبة %', 120),
+  amountColumn('netAmount', 'الصافي بدون ضريبة', 110),
   amountColumn('vatPercent', 'الضريبة %', 80),
   amountColumn('vatAmount', 'الضريبة', 85),
   ...deleteColumn(readOnly, onDelete),
@@ -282,7 +288,8 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   const productOption = products.options.find((option) => option.value === lineRow.entry.productId);
   const discountShown = parsePercent(lineRow.entry.discountPercent) ? lineRow.entry.discountPercent : discountItGets;
   const entryBelowCost = productOption?.detail != null && discountShown != null && pricing?.unitCost != null
-    && unitPriceAt(productOption.detail, discountShown).compareTo(Big(pricing.unitCost)) < 0;
+    && unitPriceAt(productOption.detail, discountShown, pricing.vatPerUnit).compareTo(Big(pricing.unitCost)) < 0;
+  // The average is the cost with a unit's VAT, as the discount is
   const discountHelp = pricing && `المتوسط ${formatAmount(pricing.averageDiscountPercent ?? '0')} − الشريحة `
     + `${formatAmount(pricing.tierDiscountPercent)}`
     + (pricing.minimumDiscountPercent ? ` · الحد الأدنى ${formatAmount(pricing.minimumDiscountPercent)}` : '');
@@ -541,9 +548,9 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       <EntryField label="الكمية المطلوبة" kind="numeric" value={lineRow.entry.requestedQuantity}
         onChange={lineRow.setField('requestedQuantity')} inputRef={quantityRef} error={lineRow.errors.requestedQuantity}
         helperText={pricing ? requestedHelp(lineRow.entry.requestedQuantity, pricing.available) : undefined} />
-      <EntryField label="الخصم %" kind="decimal" value={lineRow.entry.discountPercent}
+      <EntryField label={SALES_DISCOUNT_LABEL} kind="decimal" value={lineRow.entry.discountPercent}
         onChange={lineRow.setField('discountPercent')} inputRef={discountRef} disabled={!mayChangeDiscounts}
-        placeholder={discountItGets == null ? undefined : formatAmount(discountItGets)} minWidth={150}
+        placeholder={discountItGets == null ? undefined : formatAmount(discountItGets)} minWidth={170}
         error={lineRow.errors.discountPercent ?? (entryBelowCost ? 'تحت التكلفة' : null)}
         helperText={discountHelp || undefined} />
       <OkButton okRef={okRef} onClick={saveLine} updating={existingLine != null} />
@@ -584,7 +591,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       otherSteps={otherSteps} onDeleteDraft={deleteThisDraft} onNew={newInvoice}
       onPrint={invoice ? () => openPrintout('sales-invoice', invoice.id) : undefined}>
       <Total label="التكلفة" value={invoice?.costTotal ?? null} />
-      <Total label="الصافي" value={invoice?.netTotal ?? '0'} />
+      <Total label="الصافي بدون ضريبة" value={invoice?.netTotal ?? '0'} />
       <Total label="الضريبة" value={invoice?.vatTotal ?? '0'} />
       {invoice && isNonZero(invoice.roundingDifference) &&
         <Total label="فرق التقريب" value={invoice.roundingDifference} />}
