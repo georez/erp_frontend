@@ -3,7 +3,7 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
-import PrintDocument, { Amount, Num, Signatures } from './PrintDocument';
+import PrintDocument, { Amount, Signatures } from './PrintDocument';
 import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 
 /**
@@ -27,13 +27,12 @@ export default function SalesInvoicePrint({ id }) {
       { label: 'المخزن', value: invoice.warehouseName },
     ] : []}>
     {invoice && <>
-      {/* The discount holds the VAT (خصم ثم خصم): with VAT, the minimum discount it's worked out from beside the
-          rate; each unit's price without it beside the value */}
-      <ProductLines lines={soldLines} hasVat={hasVat} discountHeader="خصم شامل %"
+      {/* The discount holds the VAT (خصم ثم خصم): each line's VAT, rather than its rate, when the invoice has any;
+          each unit's price without it beside the value */}
+      <ProductLines lines={soldLines} hasVat={false} discountHeader="خصم شامل %"
         beforeValue={[
           ...(hasVat ? [{
-            key: 'minimumDiscount', header: 'أقل خصم %',
-            cell: (line) => (line.minimumDiscountPercent == null ? '' : <Num value={line.minimumDiscountPercent} />),
+            key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
           }] : []),
           { key: 'unitPrice', header: 'سعر الوحدة بدون ض', cell: (line) => <Amount value={line.unitPrice} /> },
         ]}
