@@ -149,6 +149,7 @@ export const ERROR_MESSAGES = Object.freeze({
   DISCOUNT_REQUIRED: 'أدخل نسبة الخصم',
   STOCK_LINE_VALUE_TOO_LARGE: 'قيمة سطر "{productName}" أكبر من المسموح',
   BONUS_INVALID: 'البونص عدد صحيح من الوحدات، صفر أو أكثر',
+  PURCHASE_BONUS_EXEMPT_PRODUCT: 'البونص للأصناف الخاضعة للضريبة (مكملات غذائية) فقط، و"{productName}" معفي ضريبيا',
   VAT_OVER_PRICE: 'ضريبة سطر "{productName}" أكبر من قيمته بعد الخصم: الخصم أكبر من أن تبقى له قيمة بدون ضريبة',
   BATCH_NUMBER_REQUIRED: 'أدخل رقم التشغيلة',
   BATCH_NUMBER_TOO_LONG: 'رقم التشغيلة أطول من المسموح (الحد الأقصى {maxLength} حرف)',

@@ -26,7 +26,7 @@ import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
+import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
 
 /*
  * The sales return document: stock a customer sends back.
@@ -208,6 +208,8 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     ? products.options.filter((option) => invoice?.lines.some((line) => line.productId === option.value
       && isNonZero(line.quantity)))
     : products.options), [againstInvoice, invoice, products.options]);
+  // An exempt product's discounts hold no VAT: their fields are named plainly
+  const chosenProduct = products.options.find((option) => option.value === entry.productId);
 
   // The invoice number as typed, until the field is left; then the header's invoice is shown
   const [typedInvoice, setTypedInvoice] = useState(null);
@@ -375,11 +377,13 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
       <EntryField label="الكمية" kind="numeric" value={entry.quantity} onChange={setField('quantity')}
         inputRef={quantityRef} error={entryRow.errors.quantity} />
       {!againstInvoice && <>
-        <EntryField label={SALES_DISCOUNT_LABEL} kind="decimal" value={entry.discountPercent}
+        <EntryField label={discountFieldLabel(chosenProduct, SALES_DISCOUNT_LABEL)} kind="decimal"
+          value={entry.discountPercent}
           onChange={setField('discountPercent')} minWidth={170}
           inputRef={discountRef} disabled={!mayChangeDiscounts} error={entryRow.errors.discountPercent}
           placeholder={discountItGets == null ? undefined : formatAmount(discountItGets)} />
-        <EntryField label="خصم التكلفة شامل الضريبة %" kind="decimal" value={entry.costDiscountPercent}
+        <EntryField label={discountFieldLabel(chosenProduct, 'خصم التكلفة شامل الضريبة %', 'خصم التكلفة %')}
+          kind="decimal" value={entry.costDiscountPercent}
           onChange={setField('costDiscountPercent')} inputRef={costDiscountRef}
           error={entryRow.errors.costDiscountPercent} minWidth={230}
           helperText={pricing ? (pricing.unitCost == null ? 'لا رصيد'

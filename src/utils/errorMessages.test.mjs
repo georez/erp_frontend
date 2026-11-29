@@ -125,6 +125,7 @@ const BACKEND_CODES = {
   DISCOUNT_REQUIRED: [],
   STOCK_LINE_VALUE_TOO_LARGE: ['productName'],
   BONUS_INVALID: [],
+  PURCHASE_BONUS_EXEMPT_PRODUCT: ['productName'],
   VAT_OVER_PRICE: ['productName'],
   BATCH_NUMBER_REQUIRED: [],
   BATCH_NUMBER_TOO_LONG: ['maxLength'],

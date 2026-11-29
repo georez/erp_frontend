@@ -27,7 +27,7 @@ import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
+import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
 
 /*
  * The sales invoice document: stock sold to a customer, on credit.
@@ -548,7 +548,8 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       <EntryField label="الكمية المطلوبة" kind="numeric" value={lineRow.entry.requestedQuantity}
         onChange={lineRow.setField('requestedQuantity')} inputRef={quantityRef} error={lineRow.errors.requestedQuantity}
         helperText={pricing ? requestedHelp(lineRow.entry.requestedQuantity, pricing.available) : undefined} />
-      <EntryField label={SALES_DISCOUNT_LABEL} kind="decimal" value={lineRow.entry.discountPercent}
+      <EntryField label={discountFieldLabel(productOption, SALES_DISCOUNT_LABEL)} kind="decimal"
+        value={lineRow.entry.discountPercent}
         onChange={lineRow.setField('discountPercent')} inputRef={discountRef} disabled={!mayChangeDiscounts}
         placeholder={discountItGets == null ? undefined : formatAmount(discountItGets)} minWidth={170}
         error={lineRow.errors.discountPercent ?? (entryBelowCost ? 'تحت التكلفة' : null)}

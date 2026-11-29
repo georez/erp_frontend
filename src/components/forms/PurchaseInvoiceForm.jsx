@@ -25,15 +25,16 @@ import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
-import { DEFAULT_VAT_METHOD, purchaseDiscountLabel } from '@/utils/vatMethods';
+import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@/utils/vatMethods';
 
 /*
  * The purchase invoice document: stock bought from a supplier, on credit.
  *
  * 1. The header (supplier, warehouse, the supplier's invoice number and date, description) is typed in and saved as
  *    each field is left. The first product's OK creates the draft.
- * 2. Its products: the entry row sends a product, the quantity bought, a bonus (units added free, empty for none) and
- *    a discount off the public price (required: 0 for none). Under the supplier's VAT method (خصم ثم خصم) the discount
+ * 2. Its products: the entry row sends a product, the quantity bought, a bonus (units added free, empty for none; the
+ *    field shows only for a taxed product, a food supplement) and a discount off the public price (required: 0 for
+ *    none). Under the supplier's VAT method (خصم ثم خصم) the discount
  *    is the whole line's, bonus and VAT included; the grid shows what a unit cost without VAT, also as a discount.
  * 3. Their batches (إدخال التشغيلات): each product's units, bonus too, split by batch number and expiry date, which
  *    must add up to its quantity and bonus before the invoice is posted. The products can still change then; a
@@ -72,10 +73,14 @@ const headerBody = (header) => ({
 const supplierNumberTooLong = (header) =>
   header.supplierInvoiceNumber.trim().length > MAX_SUPPLIER_INVOICE_NUMBER_LENGTH;
 
-/** The product entry row's errors by field, and the line to send when it has none. */
-function checkLineEntry(entry) {
+/**
+ * The product entry row's errors by field, and the line to send when it has none.
+ *
+ * @param takesBonus whether the product is taxed: only then does it come with a bonus (an exempt one's is ignored)
+ */
+function checkLineEntry(entry, takesBonus) {
   const quantity = checkQuantity(entry.quantity);
-  const bonus = checkBonus(entry.bonusQuantity);
+  const bonus = takesBonus ? checkBonus(entry.bonusQuantity) : { bonus: null };
   const discount = checkRequiredDiscount(entry.discountPercent);
   const errors = {
     productId: missingProduct(entry.productId),
@@ -195,13 +200,17 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   const batchProductOptions = useMemo(() => products.options.filter(
     (option) => lines.some((line) => line.productId === option.value)), [products.options, lines]);
   const lineOfProduct = (productId) => lines.find((line) => line.productId === productId);
+  // Only a taxed product (a food supplement) comes with a bonus: the field shows for it alone. An exempt product's
+  // discount is plain (no bonus or VAT in it)
+  const chosenProduct = products.options.find((option) => option.value === lineRow.entry.productId);
+  const takesBonus = chosenProduct?.taxed === true;
 
   // --- phase 1: the products ---
 
   /** Sends the line; the product stays chosen, the rest is cleared at once. */
   const saveLine = () => {
     const headerWarning = doc.isNew ? headerProblem(header, { needsSupplier: true }) : null;
-    const { errors, line } = checkLineEntry(lineRow.entry);
+    const { errors, line } = checkLineEntry(lineRow.entry, takesBonus);
     lineRow.setErrors({ ...errors, header: headerWarning });
     if (headerWarning || !line) {
       return;
@@ -359,15 +368,17 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       onProduct={scannedIntoEntryRow} />}
 
     {/* Phase 1, the products: one at a time; Enter moves to the next field */}
-    {editable && <EntryRow fieldRefs={[productRef, quantityRef, bonusRef, discountRef, okRef]}>
+    {editable && <EntryRow
+      fieldRefs={[productRef, quantityRef, ...(takesBonus ? [bonusRef] : []), discountRef, okRef]}>
       <ProductField productRef={productRef} options={products.options} value={lineRow.entry.productId}
         onChange={lineRow.setField('productId')} error={lineRow.errors.productId} />
       <EntryField label="الكمية" kind="numeric" value={lineRow.entry.quantity} onChange={lineRow.setField('quantity')}
         inputRef={quantityRef} error={lineRow.errors.quantity} />
-      <EntryField label="البونص" kind="numeric" value={lineRow.entry.bonusQuantity}
+      {takesBonus && <EntryField label="البونص" kind="numeric" value={lineRow.entry.bonusQuantity}
         onChange={lineRow.setField('bonusQuantity')} inputRef={bonusRef} error={lineRow.errors.bonusQuantity}
-        minWidth={70} />
-      <EntryField label={discountLabel} kind="decimal" value={lineRow.entry.discountPercent}
+        minWidth={70} />}
+      <EntryField label={discountFieldLabel(chosenProduct, discountLabel)} kind="decimal"
+        value={lineRow.entry.discountPercent}
         onChange={lineRow.setField('discountPercent')} inputRef={discountRef} error={lineRow.errors.discountPercent}
         minWidth={190} />
       <OkButton okRef={okRef} onClick={saveLine} updating={editingExistingLine} />

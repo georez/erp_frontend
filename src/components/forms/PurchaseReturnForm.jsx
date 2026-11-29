@@ -22,7 +22,7 @@ import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
-import { DEFAULT_VAT_METHOD, purchaseReturnDiscountLabel } from '@/utils/vatMethods';
+import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseReturnDiscountLabel } from '@/utils/vatMethods';
 
 /*
  * The purchase return document: stock sent back to a supplier.
@@ -333,7 +333,9 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
         noOptionsText={noBatchesText()} onChange={chooseBatch} />
       <EntryField label="الكمية" kind="numeric" value={entry.quantity} onChange={setField('quantity')}
         inputRef={quantityRef} error={entryRow.errors.quantity} />
-      <EntryField label={againstInvoice ? 'الخصم %' : purchaseReturnDiscountLabel(vatMethod, false)} kind="decimal"
+      <EntryField label={againstInvoice ? 'الخصم %' : discountFieldLabel(
+        products.options.find((option) => option.value === entry.productId),
+        purchaseReturnDiscountLabel(vatMethod, false))} kind="decimal"
         placeholder={againstInvoice ? 'من الفاتورة' : '0'} disabled={againstInvoice}
         value={againstInvoice ? '' : entry.discountPercent} onChange={setField('discountPercent')}
         inputRef={discountRef} error={entryRow.errors.discountPercent} minWidth={150} />
