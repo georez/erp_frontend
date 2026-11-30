@@ -6,6 +6,7 @@ import { createCsrfFetch } from "@/utils/csrfClientUtils";
 import { sendOrShowError } from "@/utils/sendOrShowError";
 import { readErrorMessage } from "@/utils/fetchJson";
 import { afterLoginPath } from "@/utils/loginRedirect";
+import { useIsClient } from "@/utils/useIsClient";
 import { Box, Button, Card, CardContent, Stack, TextField, Typography } from "@mui/material";
 
 export default function LoginClient() {
@@ -17,6 +18,9 @@ export default function LoginClient() {
   const [error, setError] = useState(null);
   // While signing in: the button waits, so a second click doesn't send the password again
   const [submitting, setSubmitting] = useState(false);
+  // Until the page is hydrated, handleSubmit isn't attached: the browser would send the form itself, so the button
+  // waits (a disabled button also stops Enter from sending it)
+  const isClient = useIsClient();
 
   const signIn = async (username, password) => {
     const response = await sendOrShowError(() => csrfFetch("/api/login/signIn", {
@@ -72,7 +76,10 @@ export default function LoginClient() {
     >
       <Card sx={{ width: "100%", maxWidth: 460, borderRadius: 3, boxShadow: 3 }}>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-          <Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
+          {/* POST, should the browser still send the form itself (e.g. a password manager calling submit()): the
+              password then goes in the body, never in the URL, history or logs (the proxy refuses it without a CSRF
+              token) */}
+          <Stack component="form" method="post" spacing={2.5} onSubmit={handleSubmit}>
             <Typography variant="h5" component="h1" align="center" sx={{ fontWeight: 700 }}>
               تسجيل الدخول
             </Typography>
@@ -107,7 +114,7 @@ export default function LoginClient() {
               variant="contained"
               size="large"
               fullWidth
-              disabled={submitting}
+              disabled={submitting || !isClient}
               sx={{ py: 1.2, borderRadius: 2 }}
             >
               {submitting ? 'جارٍ تسجيل الدخول…' : 'تسجيل دخول'}

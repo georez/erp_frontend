@@ -2,9 +2,10 @@
 
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, IconButton, Paper, Typography } from '@mui/material';
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { Rnd } from 'react-rnd';
+import { useIsClient } from '@/utils/useIsClient';
 
 /*
  * A panel floating over a form: dragged by its title bar, resized from its edges. In a dashboard window it's put in
@@ -22,11 +23,6 @@ export const FloatingLayerContext = createContext(undefined);
 // Over the form's page when there's no window (the window's layer stacks with the window instead)
 const PAGE_Z_INDEX = 1300;
 
-const subscribeToNothing = () => () => {};
-
-/** False on the server and while the page is hydrated, which has no document.body to put a panel in; true after. */
-const useIsClient = () => useSyncExternalStore(subscribeToNothing, () => true, () => false);
-
 /**
  * @param title       the title bar's text
  * @param defaultBox  where it's first shown and its size ({ x, y, width, height }), in the window
@@ -35,6 +31,7 @@ const useIsClient = () => useSyncExternalStore(subscribeToNothing, () => true, (
  */
 export default function FloatingPanel({ title, defaultBox, visible, onClose, children }) {
   const windowLayer = useContext(FloatingLayerContext);
+  // No document.body to put a panel in on the server or while the page is hydrated
   const isClient = useIsClient();
   const outsideAWindow = windowLayer === undefined;
   const target = outsideAWindow && isClient ? document.body : windowLayer;

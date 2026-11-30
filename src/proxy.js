@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { CSRF_HEADER_NAME, CSRF_REJECTED_HEADER, CSRF_SECRET_COOKIE_NAME } from "@/constants";
 import { createCsrfSecret, csrfSecretCookieOptions, isValidCsrfToken, needsCsrfToken } from "./utils/csrfTokens";
 import { BACKEND_URL, forwardedForHeader } from "./utils/backend";
+import { loginUrlWithoutCredentials } from "./utils/loginRedirect";
 
 // Secure cookies are only sent over HTTPS. Set COOKIE_SECURE=true wherever the app is served over HTTPS
 // (together with app.cookies.secure=true in the backend); leave unset for local development over HTTP.
@@ -29,6 +30,14 @@ function giveCsrfSecretIfMissing(request, response) {
     return;
   }
   response.cookies.set(CSRF_SECRET_COOKIE_NAME, createCsrfSecret(), csrfSecretCookieOptions());
+}
+
+/** Sends the login page to its URL without a username or password in it, so they don't stay in the address bar. */
+function removeCredentialsFromLoginUrl(request) {
+  const cleaned = loginUrlWithoutCredentials(new URL(request.url));
+  if (cleaned) {
+    return NextResponse.redirect(cleaned);
+  }
 }
 
 async function verifyAccessTokenWithAuthServer(request, accessToken) {
@@ -101,7 +110,7 @@ export async function proxy(request) {
     return csrfInvalidResponse;
   }
 
-  const response = (await verifyAccessToken(request)) ?? NextResponse.next();
+  const response = removeCredentialsFromLoginUrl(request) ?? (await verifyAccessToken(request)) ?? NextResponse.next();
   giveCsrfSecretIfMissing(request, response);
   return response;
 }
