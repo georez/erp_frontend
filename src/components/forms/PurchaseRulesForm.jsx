@@ -10,13 +10,14 @@ import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
+import { RULE_COLORS } from '@/utils/purchaseDecisions';
 import { sendOrShowError } from '@/utils/sendOrShowError';
 
 const API = '/api/purchase-rules';
 const LEVELS = { MIN: 'الحد الأدنى', MAX: 'الحد الأقصى' };
 const EMPTY_RULE = {
   id: null, scarce: false, vital: false, neverBought: false, differenceFrom: '', differenceTo: '', level: 'MIN',
-  factor: '1',
+  factor: '1', color: null,
 };
 
 /** A number shown left to right, so a minus sign stays in front. */
@@ -42,9 +43,21 @@ function RangeText({ rule }) {
 
 const yesNo = (value) => (value ? 'نعم' : 'لا');
 
+/** A colour's square, as the purchase invoice's discount difference shows it; a dash for none. */
+function Swatch({ color, size = 20 }) {
+  if (!color) {
+    return '—';
+  }
+  const name = RULE_COLORS.find((known) => known.value === color)?.name ?? color;
+  return <Box title={name} aria-label={name} sx={{
+    width: size, height: size, borderRadius: 0.5, bgcolor: color, border: 1, borderColor: 'divider',
+  }} />;
+}
+
 /**
  * The purchase rules (/api/purchase-rules): for each scarcity and vitality, how much to buy given the difference between
- * the best fax discount and the product's purchase discount. A rule is added or changed in the box above the list.
+ * the best fax discount and the product's purchase discount. A rule is added or changed in the box above the list. A
+ * rule's colour (optional) colours a purchase invoice line's discount difference when the rule fits it.
  */
 export default function PurchaseRulesForm() {
   const { csrfFetch } = useContext(AuthContext);
@@ -136,6 +149,7 @@ export default function PurchaseRulesForm() {
               <TableCell>حيوي</TableCell>
               <TableCell>الفرق (نقاط مئوية)</TableCell>
               <TableCell>الكمية المستهدفة</TableCell>
+              <TableCell>اللون</TableCell>
               <TableCell />
             </TableRow>
           </TableHead>
@@ -146,6 +160,7 @@ export default function PurchaseRulesForm() {
               <TableCell>{yesNo(rule.vital)}</TableCell>
               <TableCell><RangeText rule={rule} /></TableCell>
               <TableCell><LtrNumber value={rule.factor} /> × {LEVELS[rule.level]}</TableCell>
+              <TableCell><Swatch color={rule.color} /></TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
                 <Button size="small" disabled={sending} onClick={() => edit(rule)}>تعديل</Button>
                 <Button size="small" color="error" disabled={sending} onClick={() => remove(rule)}>حذف</Button>
@@ -230,10 +245,35 @@ function RuleEditor({ rule, onChange, sending, onSave, onCancel }) {
           </RadioGroup>
         </FormControl>
       </Stack>
+      <ColorPicker value={rule.color} onChange={(color) => change({ color })} />
       <Stack direction="row" spacing={1}>
         <Button variant="contained" disabled={sending} onClick={onSave}>حفظ</Button>
         <Button disabled={sending} onClick={onCancel}>إلغاء</Button>
       </Stack>
     </Stack>
   </Paper>;
+}
+
+/**
+ * The rule's colour: one of RULE_COLORS, or none. In a purchase invoice made by the suggestion, a line's discount
+ * difference takes the colour of the rule it fits.
+ */
+function ColorPicker({ value, onChange }) {
+  const choice = (color, label, content) => <Box component="button" type="button" key={color ?? 'none'}
+    aria-label={label} aria-pressed={value === color} title={label} onClick={() => onChange(color)}
+    sx={{
+      p: 0.25, border: 2, borderRadius: 1, cursor: 'pointer', bgcolor: 'transparent', display: 'flex',
+      borderColor: value === color ? 'primary.main' : 'transparent',
+    }}>
+    {content}
+  </Box>;
+  return <Stack spacing={0.5}>
+    <Typography variant="body2" color="text.secondary">
+      اللون: يلوّن فرق الخصم في فواتير المشتريات المنشأة من الاقتراح حين تنطبق القاعدة عليه
+    </Typography>
+    <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+      {choice(null, 'بلا لون', <Typography variant="body2" sx={{ px: 0.5 }}>بلا لون</Typography>)}
+      {RULE_COLORS.map(({ value: color, name }) => choice(color, name, <Swatch color={color} size={24} />))}
+    </Stack>
+  </Stack>;
 }

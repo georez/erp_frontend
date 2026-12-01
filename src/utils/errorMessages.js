@@ -298,6 +298,7 @@ export const ERROR_MESSAGES = Object.freeze({
   PURCHASE_SUGGESTION_WAREHOUSE_REQUIRED: 'اختر المخزن الذي تدخله البضاعة',
   PURCHASE_SUGGESTION_LINE_UNMATCHED: 'كود المورد {code} غير مربوط بصنف',
   PURCHASE_SUGGESTION_PRODUCT_REPEATED: 'الصنف "{productName}" مختار مرتين من "{supplierName}"؛ فاتورة المشتريات تأخذ الصنف مرة واحدة',
+  PURCHASE_SUGGESTION_OUT_OF_DATE: 'سطر "{productName}" في الاقتراح لم يعد صالحاً (تغيّر، أو رُبط كود المورد بصنف آخر): أعد حساب الاقتراح ثم أنشئ المسودات',
 
   // --- settings ---
   LOGO_TOO_LARGE: 'الشعار أكبر من المسموح (الحد الأقصى {maxKilobytes} كيلوبايت)',

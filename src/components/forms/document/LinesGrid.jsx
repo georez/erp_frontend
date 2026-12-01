@@ -49,17 +49,18 @@ export const deleteColumn = (readOnly, onDelete, nameOf = (row) => row.productNa
 };
 
 /**
- * A grid of the document's rows; a click on a row (not on its buttons or links) edits it, unless they're read only (a
- * posted document's).
+ * A grid of the document's rows; a click on a row (not on its buttons or links) edits it in the entry row, unless
+ * they're read only (a posted document's). A click on a cell its column lets be edited in place (colDef.editable)
+ * edits that cell instead: Enter or leaving it saves, Escape cancels.
  *
  * @param rowStyleOf (row) => a row's own style (e.g. greyed), or nothing
  */
 export function LinesGrid({
   rows, columnDefs, pinnedBottomRowData, readOnly, onEdit, emptyText, minHeight = 160, flex = 1, rowStyleOf,
 }) {
-  const handleRowClicked = ({ data, node, event }) => {
+  const handleCellClicked = ({ data, node, column, event }) => {
     const clickedAControl = event?.target?.closest?.('button, a');
-    if (!readOnly && !node.rowPinned && !clickedAControl) {
+    if (!readOnly && !node.rowPinned && !clickedAControl && !column.isCellEditable(node)) {
       onEdit(data);
     }
   };
@@ -73,7 +74,9 @@ export function LinesGrid({
         columnDefs={columnDefs}
         pinnedBottomRowData={pinnedBottomRowData}
         getRowId={({ data }) => String(data.id)}
-        onRowClicked={handleRowClicked}
+        onCellClicked={handleCellClicked}
+        stopEditingWhenCellsLoseFocus
+        tooltipShowDelay={300}
         // A cell is redrawn only when its own value changes: one coloured by another field (a unit price under its
         // cost) is redrawn with the rest of its row
         onRowDataUpdated={({ api }) => api.refreshCells({ force: true })}

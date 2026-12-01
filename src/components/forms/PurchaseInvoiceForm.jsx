@@ -1,11 +1,11 @@
 'use client';
 
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { Box, TextField, Typography } from '@mui/material';
+import { Box, Paper, Table, TableBody, TableCell, TableRow, TextField, Typography } from '@mui/material';
 import { Big } from 'bigdecimal.js';
 import { useMemo, useRef } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
-import { formatAmount, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
+import { formatAmount, formatDifference, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
 import {
@@ -25,6 +25,7 @@ import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
+import { decisionRows } from '@/utils/purchaseDecisions';
 import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@/utils/vatMethods';
 
 /*
@@ -40,6 +41,11 @@ import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@
  *    must add up to its quantity and bonus before the invoice is posted. The products can still change then; a
  *    product is removed only by its own delete button, which takes its batches with it.
  * 4. Optionally, in the same step, the serials of the pieces that have one (السيريالات): at most a batch's quantity.
+ *
+ * A line's quantity can also be changed in the grid: a click on it edits it there (Enter saves, Escape cancels), sent
+ * as the entry row's OK would. A draft made by the purchase suggestion shows, for its lines, the quantity suggested
+ * and the discount's difference from the purchase discount the suggestion compared it with, coloured as the purchase
+ * rule it fits now; hovering either shows the whole decision.
  *
  * Posting receives the batches and posts the journal entry; what the supplier is owed is the total rounded to 2
  * decimals. A posted invoice can't change.
@@ -131,13 +137,70 @@ const batchedColumn = {
   },
 };
 
-const lineColumns = ({ batchesPhase, isPosted, onDelete, discountLabel }) => [
+/** What the purchase suggestion decided for the line, row by row (utils/purchaseDecisions): the columns' tooltip. */
+function DecisionTooltip({ data }) {
+  return <Paper elevation={6} sx={{ p: 1, maxWidth: 520 }}>
+    <Table size="small">
+      <TableBody>
+        {decisionRows(data).map(([label, text]) => <TableRow key={label}>
+          <TableCell sx={{ fontWeight: 'bold', whiteSpace: 'nowrap', py: 0.25 }}>{label}</TableCell>
+          <TableCell sx={{ py: 0.25 }}>{text}</TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table>
+  </Paper>;
+}
+
+// Shown over a line that has a decision; nothing over one typed in
+const decisionTooltip = {
+  tooltipComponent: DecisionTooltip,
+  tooltipValueGetter: ({ data }) => (data?.decision ? data.decision.suggestedQuantity : undefined),
+};
+
+/** The quantity, which a click edits in place on an unposted invoice (onChange: the line and the text typed). */
+const quantityColumn = (editable, onChange) => ({
+  ...amountColumn('quantity', 'الكمية', 85),
+  editable,
+  singleClickEdit: true,
+  cellEditor: 'agTextCellEditor',
+  // Sent rather than set: the row changes when the saved invoice comes back
+  valueSetter: ({ data, newValue }) => {
+    onChange(data, newValue);
+    return false;
+  },
+  cellStyle: editable ? { ...NUMBER_CELL, textDecoration: 'underline dotted' } : NUMBER_CELL,
+  tooltipValueGetter: editable ? () => 'اضغط لتعديل الكمية' : undefined,
+});
+
+/** What the purchase suggestion said to buy, apart from the quantity chosen. */
+const suggestedColumn = {
+  ...amountColumn('suggestedQuantity', 'الكمية المقترحة', 90),
+  valueGetter: ({ data }) => data?.decision?.suggestedQuantity,
+  ...decisionTooltip,
+};
+
+/**
+ * The line's discount less the purchase discount the suggestion compared it with, in percentage points, in the colour
+ * of the rule it fits now; "لم يُشترَ" for a product never bought then.
+ */
+const discountDifferenceColumn = {
+  field: 'discountDifference', headerName: 'فرق الخصم عن خصم الشراء', flex: 1, minWidth: 110,
+  valueFormatter: ({ data, value }) => (data?.decision && value == null ? 'لم يُشترَ' : formatDifference(value)),
+  cellStyle: ({ data }) => ({
+    ...NUMBER_CELL, ...(data?.differenceColor && { backgroundColor: data.differenceColor, color: '#000' }),
+  }),
+  ...decisionTooltip,
+};
+
+const lineColumns = ({ batchesPhase, isPosted, onDelete, discountLabel, onQuantity, withDecisions }) => [
   textColumn('productName', 'الصنف', { flex: 2, minWidth: 140 }),
-  amountColumn('quantity', 'الكمية', 85),
+  quantityColumn(!isPosted, onQuantity),
+  ...(withDecisions ? [suggestedColumn] : []),
   amountColumn('bonusQuantity', 'البونص', 90),
   ...(batchesPhase ? [batchedColumn] : []),
   amountColumn('publicPrice', 'سعر الجمهور', 85),
   amountColumn('discountPercent', discountLabel, 120),
+  ...(withDecisions ? [discountDifferenceColumn] : []),
   amountColumn('netAmount', 'الصافي بدون ضريبة', 110),
   amountColumn('vatPercent', 'الضريبة %', 100),
   amountColumn('vatAmount', 'الضريبة', 85),
@@ -226,6 +289,25 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     bonusQuantity: line.bonusQuantity === '0' ? '' : line.bonusQuantity, discountPercent: line.discountPercent,
   }, quantityRef);
 
+  /**
+   * A quantity typed in the grid: sent as the entry row's OK would, the line's bonus and discount unchanged; why it's
+   * refused shown as a toast, like a queued line's.
+   */
+  const changeQuantity = (line, typed) => {
+    const { quantity, error } = checkQuantity(String(typed ?? ''));
+    if (error) {
+      doc.showError(error, line.productName);
+      return;
+    }
+    if (quantity === line.quantity) {
+      return;
+    }
+    doc.addLine({
+      productId: line.productId, quantity,
+      bonusQuantity: line.bonusQuantity === '0' ? null : line.bonusQuantity, discountPercent: line.discountPercent,
+    }, line.productName);
+  };
+
   /** Deletes a product's line, with its batches: asked first when it has some. */
   const deleteLine = async (line) => {
     if (line.batches.length > 0 && !await confirm({
@@ -313,7 +395,10 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       onClick: () => doc.sendToDraft('/batches-phase', 'POST'),
     };
 
-  const lineColumnDefs = lineColumns({ batchesPhase, isPosted, onDelete: deleteLine, discountLabel });
+  const lineColumnDefs = lineColumns({
+    batchesPhase, isPosted, onDelete: deleteLine, discountLabel, onQuantity: changeQuantity,
+    withDecisions: lines.some((line) => line.decision != null),
+  });
   const batchColumnDefs = batchColumns({
     isPosted, onDelete: (row) => doc.sendToDraft(`/batches/${row.id}`, 'DELETE'),
   });

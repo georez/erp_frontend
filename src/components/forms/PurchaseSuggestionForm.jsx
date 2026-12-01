@@ -89,8 +89,14 @@ export default function PurchaseSuggestionForm() {
     }
   };
 
+  /**
+   * The lines go back as the suggestion sent them, with the quantity chosen: each draft line records its decision as
+   * shown (the backend signed them; a line out of date is refused, and the suggestion is calculated again).
+   */
   const createDrafts = async (warehouseId, lines) => {
-    const created = await send(`${API}/drafts`, { warehouseId, lines });
+    const created = await send(`${API}/drafts`, {
+      warehouseId, suggestionWarehouseId: suggestion.warehouseId, calculatedAt: suggestion.calculatedAt, lines,
+    });
     if (created) {
       setDrafts(created);
     }
@@ -247,7 +253,7 @@ function SuggestionResult({ suggestion, warehouses, sending, drafts, onCreateDra
       <Button variant="contained" disabled={sending || tickedLines.length === 0 || badQuantity
         || receivingWarehouse == null}
         onClick={() => onCreateDrafts(receivingWarehouse, tickedLines.map((line) => ({
-          faxLineId: line.faxLineId, quantity: kept[line.faxLineId].quantity,
+          line, quantity: kept[line.faxLineId].quantity,
         })))}>
         إنشاء مسودات فواتير المشتريات ({tickedLines.length} صنف)
       </Button>
