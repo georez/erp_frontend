@@ -2,6 +2,8 @@
 
 import DeleteIcon from '@mui/icons-material/Delete';
 import { Box, IconButton } from '@mui/material';
+import { useMemo, useRef, useState } from 'react';
+import { arrangedOrder } from '@/utils/columnOrder';
 import { AgGridProvider, AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule } from 'ag-grid-community';
 import { formatExpiry } from '@/utils/expiryDates';
@@ -49,15 +51,52 @@ export const deleteColumn = (readOnly, onDelete, nameOf = (row) => row.productNa
 };
 
 /**
+ * A column's width or flex as only its size at the start. The forms build their columns again on every render, and a
+ * width or flex given again would undo a column the user resized.
+ */
+const startingSize = ({ width, flex, ...column }) => ({
+  ...column,
+  ...(width != null && { initialWidth: width }),
+  ...(flex != null && { initialFlex: flex }),
+});
+
+/**
  * A grid of the document's rows; a click on a row (not on its buttons or links) edits it in the entry row, unless
  * they're read only (a posted document's). A click on a cell its column lets be edited in place (colDef.editable)
- * edits that cell instead: Enter or leaving it saves, Escape cancels.
+ * edits that cell instead: Enter or leaving it saves, Escape cancels. Columns the user moved or resized stay so while
+ * the rows change, and when the grid is made again (a new no-rows text).
  *
  * @param rowStyleOf (row) => a row's own style (e.g. greyed), or nothing
  */
 export function LinesGrid({
   rows, columnDefs, pinnedBottomRowData, readOnly, onEdit, emptyText, minHeight = 160, flex = 1, rowStyleOf,
 }) {
+  // The order the user moved the columns into (none until they move one): the columns are given to the grid in it, a
+  // column added since (a later phase's) next to the one it follows in the form's order (utils/columnOrder)
+  const [userOrder, setUserOrder] = useState(null);
+  const columns = useMemo(() => {
+    const byId = new Map(columnDefs.map((column) => [column.colId ?? column.field, startingSize(column)]));
+    return arrangedOrder([...byId.keys()], userOrder).map((id) => byId.get(id));
+  }, [columnDefs, userOrder]);
+  // The columns' widths as the user last left them, for a grid made again (its order comes with the columns)
+  const columnState = useRef(null);
+  const keepOrder = ({ api, finished }) => {
+    if (finished) {
+      setUserOrder(api.getColumnState().map((column) => column.colId));
+      columnState.current = api.getColumnState();
+    }
+  };
+  const keepWidths = ({ api, finished }) => {
+    if (finished) {
+      columnState.current = api.getColumnState();
+    }
+  };
+  const restoreWidths = ({ api }) => {
+    if (columnState.current) {
+      api.applyColumnState({ state: columnState.current, applyOrder: false });
+    }
+  };
+
   const handleCellClicked = ({ data, node, column, event }) => {
     const clickedAControl = event?.target?.closest?.('button, a');
     if (!readOnly && !node.rowPinned && !clickedAControl && !column.isCellEditable(node)) {
@@ -71,7 +110,10 @@ export function LinesGrid({
       <AgGridReact
         key={emptyText}
         rowData={rows}
-        columnDefs={columnDefs}
+        columnDefs={columns}
+        onColumnMoved={keepOrder}
+        onColumnResized={keepWidths}
+        onGridReady={restoreWidths}
         pinnedBottomRowData={pinnedBottomRowData}
         getRowId={({ data }) => String(data.id)}
         onCellClicked={handleCellClicked}
