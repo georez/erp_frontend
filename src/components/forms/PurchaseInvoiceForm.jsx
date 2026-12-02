@@ -1,9 +1,11 @@
 'use client';
 
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { Box, Paper, Table, TableBody, TableCell, TableRow, TextField, Typography } from '@mui/material';
+import {
+  Box, FormControlLabel, Paper, Switch, Table, TableBody, TableCell, TableRow, TextField, Typography,
+} from '@mui/material';
 import { Big } from 'bigdecimal.js';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
 import { formatAmount, formatDifference, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions } from './document/comboboxOptions';
@@ -18,14 +20,17 @@ import {
   headerProblem, missingProduct,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { ProductDetailsPanel } from './document/ProductDetailsPanel';
 import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
+import { useFollowedProduct } from './document/useFollowedProduct';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
 import { decisionRows } from '@/utils/purchaseDecisions';
+import { usePermissions } from '@/utils/usePermissions';
 import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@/utils/vatMethods';
 
 /*
@@ -47,11 +52,15 @@ import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@
  * and the discount's difference from the purchase discount the suggestion compared it with, coloured as the purchase
  * rule it fits now; hovering either shows the whole decision.
  *
+ * A floating panel (تفاصيل الصنف, switched on and off in the header) shows what's known of the product the page last
+ * pointed at: an entry row's product, or the grid row the focus moved to (ProductDetailsPanel).
+ *
  * Posting receives the batches and posts the journal entry; what the supplier is owed is the total rounded to 2
  * decimals. A posted invoice can't change.
  */
 
 const MAX_SUPPLIER_INVOICE_NUMBER_LENGTH = 50;
+const PRODUCT_DETAILS = 'GET /api/purchase-invoices/product-details';
 
 const EMPTY_HEADER = {
   supplierId: null, warehouseId: null, supplierInvoiceNumber: '', supplierInvoiceDate: '', description: '',
@@ -230,6 +239,10 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   const { document: invoice, header, editable, isDraft, isPosted } = doc;
   const lineRow = useEntryRow(EMPTY_LINE);
   const batchRow = useEntryRow(EMPTY_BATCH);
+  // The side panel's product: the entry rows' or the grids' last pointed at
+  const [followedProductId, follow] = useFollowedProduct([lineRow.entry.productId, batchRow.entry.productId]);
+  const [detailsShown, setDetailsShown] = useState(true);
+  const mayShowDetails = usePermissions().has(PRODUCT_DETAILS);
 
   const productRef = useRef(null);
   const quantityRef = useRef(null);
@@ -372,6 +385,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     doc.openNew();
     lineRow.clear();
     batchRow.clear();
+    follow(null);
   };
 
   const deleteThisDraft = async () => {
@@ -443,7 +457,13 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
         onBlur={() => doc.saveHeader()} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
+      {mayShowDetails && <FormControlLabel label="تفاصيل الصنف" sx={{ flexShrink: 0, mx: 0 }}
+        control={<Switch size="small" checked={detailsShown}
+          onChange={(event) => setDetailsShown(event.target.checked)} />} />}
     </HeaderRow>
+
+    {mayShowDetails && <ProductDetailsPanel productId={followedProductId} supplierId={header.supplierId}
+      warehouseId={header.warehouseId} shown={detailsShown} onHide={() => setDetailsShown(false)} />}
 
     <DocumentAlerts loadError={doc.loadError} optionsError={suppliers.error ?? warehouses.error ?? products.error}
       headerWarning={lineRow.errors.header} />
@@ -469,6 +489,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       <OkButton okRef={okRef} onClick={saveLine} updating={editingExistingLine} />
     </EntryRow>}
     <LinesGrid rows={lines} columnDefs={lineColumnDefs} readOnly={isPosted} onEdit={editLine} minHeight={120}
+      onFocusRow={(line) => follow(line.productId)}
       emptyText={doc.isNew ? NEW_DOCUMENT_HINT
         : 'أدخل أصناف الفاتورة: الصنف والكمية والبونص والخصم ثم OK؛ ثم انتقل إلى إدخال التشغيلات'} />
 
@@ -489,6 +510,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
           <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
         </EntryRow>}
         <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={120}
+          onFocusRow={(row) => follow(row.productId)}
           emptyText="أدخل تشغيلات كل صنف: الصنف والتشغيلة والصلاحية والكمية ثم OK" />
       </Box>
       <Box>

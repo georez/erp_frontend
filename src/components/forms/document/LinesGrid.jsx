@@ -67,9 +67,12 @@ const startingSize = ({ width, flex, ...column }) => ({
  * the rows change, and when the grid is made again (a new no-rows text).
  *
  * @param rowStyleOf (row) => a row's own style (e.g. greyed), or nothing
+ * @param onFocusRow (row) => the focus moved to one of the row's cells (a click, the arrow keys): e.g. for side
+ *                   panels showing its product
  */
 export function LinesGrid({
   rows, columnDefs, pinnedBottomRowData, readOnly, onEdit, emptyText, minHeight = 160, flex = 1, rowStyleOf,
+  onFocusRow,
 }) {
   // The order the user moved the columns into (none until they move one): the columns are given to the grid in it, a
   // column added since (a later phase's) next to the one it follows in the form's order (utils/columnOrder)
@@ -97,6 +100,13 @@ export function LinesGrid({
     }
   };
 
+  const handleCellFocused = ({ api, rowIndex, rowPinned }) => {
+    const row = rowIndex == null || rowPinned ? null : api.getDisplayedRowAtIndex(rowIndex);
+    if (row?.data) {
+      onFocusRow?.(row.data);
+    }
+  };
+
   const handleCellClicked = ({ data, node, column, event }) => {
     const clickedAControl = event?.target?.closest?.('button, a');
     if (!readOnly && !node.rowPinned && !clickedAControl && !column.isCellEditable(node)) {
@@ -117,6 +127,7 @@ export function LinesGrid({
         pinnedBottomRowData={pinnedBottomRowData}
         getRowId={({ data }) => String(data.id)}
         onCellClicked={handleCellClicked}
+        onCellFocused={handleCellFocused}
         stopEditingWhenCellsLoseFocus
         tooltipShowDelay={300}
         // A cell is redrawn only when its own value changes: one coloured by another field (a unit price under its
