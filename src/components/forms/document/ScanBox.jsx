@@ -104,6 +104,14 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
   const separator = scanner?.groupSeparator ?? null;
   const separatorKey = isSeparatorKey(separator) ? separator : null;
 
+  // Several rows matched the pack: the cursor into البند, its list open, once it's shown (it isn't until there are
+  // rows to choose from)
+  useEffect(() => {
+    if (choices) {
+      rowRef.current?.focus();
+    }
+  }, [choices]);
+
   // A scanner's keys typed outside the scan field: into it once they're told from a person's
   useEffect(() => {
     // The keys typed so far close together: their characters, the last one's time, and the fields they typed into
@@ -238,7 +246,6 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
       setChoices(match.rows);
       setChosen(null);
       setMessage('أكثر من بند يطابق العبوة: اختر البند ثم OK');
-      rowRef.current?.focus();
       return;
     }
     if (isOnDocument(match.row.productId, serial.serialNumber)) {
