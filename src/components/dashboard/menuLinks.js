@@ -126,6 +126,7 @@ export const MENU_MODULES = [
       documentLink('مرتجع مبيعات', 'sales-return', '/api/sales-returns'),
       reportLink('تقرير مرتجعات المبيعات', 'salesReturnsReport'),
       reportLink('ربحية فواتير المبيعات بعد مرتجعاتها', 'salesInvoiceProfitReport'),
+      reportLink('اصناف المبيعات', 'salesItemsReport'),
     ],
   },
   {
