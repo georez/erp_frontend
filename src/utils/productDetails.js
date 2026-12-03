@@ -5,13 +5,13 @@
 import { Big } from 'bigdecimal.js';
 import { formatDecimal } from './decimals.js';
 
-const NONE = '—';
+export const NONE = '—';
 
 /** Decimal text formatted (thousands separators); a dash for none. */
-const amount = (value) => (value == null ? NONE : formatDecimal(Big(value)));
+export const amount = (value) => (value == null ? NONE : formatDecimal(Big(value)));
 
 /** A percentage: "12.5 %"; a dash for none. */
-const percent = (value) => (value == null ? NONE : `${amount(value)} %`);
+export const percent = (value) => (value == null ? NONE : `${amount(value)} %`);
 
 /** "dd/mm/yyyy" from the backend's ISO date-time ("2026-12-01T10:05:33.123456"); a dash for none. */
 export function shownDate(value) {

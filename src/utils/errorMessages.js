@@ -208,6 +208,7 @@ export const ERROR_MESSAGES = Object.freeze({
   PURCHASE_INVOICE_NOT_FOUND: 'فاتورة المشتريات رقم {invoiceId} غير موجودة',
   PURCHASE_INVOICE_POSTED: 'فاتورة المشتريات رقم {invoiceId} مُرحَّلة ولا يمكن تعديلها؛ صحّحها بمرتجع مشتريات',
   PURCHASE_INVOICE_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في الفاتورة',
+  PERIOD_INVALID: 'بداية الفترة بعد نهايتها',
   PURCHASE_INVOICE_BATCHES_NOT_STARTED: 'أدخل أصناف الفاتورة رقم {invoiceId} أولاً، ثم انتقل إلى إدخال التشغيلات',
   PURCHASE_INVOICE_BATCH_NOT_FOUND: 'التشغيلة رقم {batchId} غير موجودة في الفاتورة',
   PURCHASE_INVOICE_BATCHES_INCOMPLETE: 'تشغيلات "{productName}" مجموعها {batched} والكمية {quantity}: يجب أن يتساويا',

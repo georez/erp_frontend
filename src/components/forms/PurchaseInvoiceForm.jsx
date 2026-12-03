@@ -1,11 +1,9 @@
 'use client';
 
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import {
-  Box, FormControlLabel, Paper, Switch, Table, TableBody, TableCell, TableRow, TextField, Typography,
-} from '@mui/material';
+import { Box, Paper, Table, TableBody, TableCell, TableRow, TextField, Typography } from '@mui/material';
 import { Big } from 'bigdecimal.js';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
 import { formatAmount, formatDifference, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions } from './document/comboboxOptions';
@@ -21,6 +19,7 @@ import {
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
 import { ProductDetailsPanel } from './document/ProductDetailsPanel';
+import { PanelsMenu, ProductPanels, useShownPanels } from './document/ProductPanels';
 import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
@@ -29,6 +28,7 @@ import { useFollowedProduct } from './document/useFollowedProduct';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
+import { PANELS } from '@/utils/productPanels';
 import { decisionRows } from '@/utils/purchaseDecisions';
 import { usePermissions } from '@/utils/usePermissions';
 import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@/utils/vatMethods';
@@ -52,15 +52,18 @@ import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@
  * and the discount's difference from the purchase discount the suggestion compared it with, coloured as the purchase
  * rule it fits now; hovering either shows the whole decision.
  *
- * A floating panel (تفاصيل الصنف, switched on and off in the header) shows what's known of the product the page last
- * pointed at: an entry row's product, or the grid row the focus moved to (ProductDetailsPanel).
+ * Floating panels, switched on and off in the header's menu (اللوحات), show what's known of the product the page last
+ * pointed at: an entry row's product, or the grid row the focus moved to. Its details (ProductDetailsPanel); the
+ * unposted purchase invoices that have it, its posted purchases and sales since a date, the other faxes' offers the
+ * suggestion recorded for the invoice's line of it, and what was sold and asked for of it in a period (ProductPanels).
+ * Each needs its own permission.
  *
  * Posting receives the batches and posts the journal entry; what the supplier is owed is the total rounded to 2
  * decimals. A posted invoice can't change.
  */
 
 const MAX_SUPPLIER_INVOICE_NUMBER_LENGTH = 50;
-const PRODUCT_DETAILS = 'GET /api/purchase-invoices/product-details';
+const PANEL_PERMISSIONS = Object.fromEntries(PANELS.map((panel) => [panel.key, panel.permission]));
 
 const EMPTY_HEADER = {
   supplierId: null, warehouseId: null, supplierInvoiceNumber: '', supplierInvoiceDate: '', description: '',
@@ -241,8 +244,9 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   const batchRow = useEntryRow(EMPTY_BATCH);
   // The side panel's product: the entry rows' or the grids' last pointed at
   const [followedProductId, follow] = useFollowedProduct([lineRow.entry.productId, batchRow.entry.productId]);
-  const [detailsShown, setDetailsShown] = useState(true);
-  const mayShowDetails = usePermissions().has(PRODUCT_DETAILS);
+  const [shownPanels, setShownPanel] = useShownPanels();
+  const permissions = usePermissions();
+  const mayShowPanel = (key) => permissions.has(PANEL_PERMISSIONS[key]);
 
   const productRef = useRef(null);
   const quantityRef = useRef(null);
@@ -256,6 +260,10 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   const batchOkRef = useRef(null);
 
   const lines = useMemo(() => invoice?.lines ?? [], [invoice]);
+  // What the panels showing the open invoice ask again on: its status and its line of the followed product
+  const followedLine = lines.find((line) => line.productId === followedProductId);
+  const panelsVersion = [invoice?.status, followedLine?.quantity, followedLine?.bonusQuantity,
+    followedLine?.discountPercent].join('|');
   const batchesPhase = invoice != null && invoice.status !== 'DRAFT';
   const batchRows = useMemo(() => lines.flatMap((line) => line.batches.map((batch) => ({
     ...batch, lineId: line.id, productId: line.productId, productName: line.productName,
@@ -457,13 +465,14 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
         onBlur={() => doc.saveHeader()} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
-      {mayShowDetails && <FormControlLabel label="تفاصيل الصنف" sx={{ flexShrink: 0, mx: 0 }}
-        control={<Switch size="small" checked={detailsShown}
-          onChange={(event) => setDetailsShown(event.target.checked)} />} />}
+      <PanelsMenu shown={shownPanels} setShown={setShownPanel} allowed={mayShowPanel} />
     </HeaderRow>
 
-    {mayShowDetails && <ProductDetailsPanel productId={followedProductId} supplierId={header.supplierId}
-      warehouseId={header.warehouseId} shown={detailsShown} onHide={() => setDetailsShown(false)} />}
+    {mayShowPanel('details') && <ProductDetailsPanel productId={followedProductId} supplierId={header.supplierId}
+      warehouseId={header.warehouseId} shown={shownPanels.details} onHide={() => setShownPanel('details', false)} />}
+    <ProductPanels productId={followedProductId} productName={products.labelOf(followedProductId)}
+      invoiceId={invoice?.id ?? null} invoiceVersion={panelsVersion} warehouseId={header.warehouseId}
+      shown={shownPanels} setShown={setShownPanel} allowed={mayShowPanel} />
 
     <DocumentAlerts loadError={doc.loadError} optionsError={suppliers.error ?? warehouses.error ?? products.error}
       headerWarning={lineRow.errors.header} />

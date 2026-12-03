@@ -20,8 +20,10 @@ import { useIsClient } from '@/utils/useIsClient';
  */
 export const FloatingLayerContext = createContext(undefined);
 
-// Over the form's page when there's no window (the window's layer stacks with the window instead)
-const PAGE_Z_INDEX = 1300;
+// Over the form's page when there's no window (the window's layer stacks with the window instead), and under the
+// comboboxes' lists (ComboBox2's popup, 1000) and MUI's menus and pickers, as in a window: a list opened on the page
+// shows over the panels
+const PAGE_Z_INDEX = 999;
 
 /**
  * @param title       the title bar's text
