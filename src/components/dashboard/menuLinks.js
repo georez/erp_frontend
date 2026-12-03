@@ -104,6 +104,7 @@ export const MENU_MODULES = [
     links: [
       pageLink('استيراد فاكس', 'fax', ['POST /api/faxes']),
       reportLink('تقرير الفاكسات', 'faxesReport'),
+      reportLink('حركة صنف في الفاكسات', 'productFaxesReport'),
       formLink('ادخال أكواد أصناف الموردين', 'supplier_products'),
       reportLink('تقرير أكواد أصناف الموردين', 'supplierProductsReport'),
       pageLink('ربط أكواد الموردين', 'supplier-codes', ['GET /api/supplier-codes']),
