@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createDateTime, formatDateTime } from "@/utils/formValidation";
 import {
   Checkbox, FormControl, FormControlLabel, FormHelperText, InputLabel, MenuItem, Select, TextField,
@@ -101,11 +102,28 @@ function DateTimeFieldPicker({ fieldType, ...pickerProps }) {
   }
 }
 
+/** The picker's value for the form's text: none for none. */
+const pickedOf = (fieldType, value) => (value ? createDateTime(fieldType, value) : null);
+
+/**
+ * A date/time field. The picker keeps what it shows itself: while a date is half typed the form holds it as an invalid
+ * value ("Invalid Date"), so the field is invalid until it's whole, and the picker isn't redrawn from that value,
+ * which would wipe the parts already typed. Another value given to the form (a record loaded, a form cleared) is shown
+ * in its place.
+ */
 function DateTimePickerAdapter({ field, value, setFormValues, isValid, setIsValid, tryToSubmit }) {
   const { fieldName, displayName, validationType: fieldType, required, disabled } = field;
   const [changed, setChanged] = useFieldValidity({ ...field, value, setIsValid });
   useKeepInFormValues(fieldName, value, setFormValues);
   const hasError = showsError({ changed, tryToSubmit, isValid });
+
+  const [picked, setPicked] = useState(() => pickedOf(fieldType, value));
+  // The form's value the picker last showed or gave: any other came from outside the field
+  const [pickedFrom, setPickedFrom] = useState(value);
+  if (value !== pickedFrom) {
+    setPickedFrom(value);
+    setPicked(pickedOf(fieldType, value));
+  }
 
   return (
     <PickerProvider>
@@ -113,11 +131,13 @@ function DateTimePickerAdapter({ field, value, setFormValues, isValid, setIsVali
         fieldType={fieldType}
         name={fieldName}
         label={displayName}
-        value={value ? createDateTime(fieldType, value) : null}
+        value={picked}
         format={SHOWN_FORMATS[fieldType]}
         disabled={disabled}
-        onChange={(picked) => {
-          const formatted = picked ? formatDateTime(fieldType, picked) : null;
+        onChange={(next) => {
+          const formatted = next ? formatDateTime(fieldType, next) : null;
+          setPicked(next);
+          setPickedFrom(formatted);
           setFormValues((previous) => ({ ...previous, [fieldName]: formatted }));
           setChanged(true);
         }}
