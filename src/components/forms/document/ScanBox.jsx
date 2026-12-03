@@ -1,6 +1,7 @@
 'use client';
 
-import { Alert, Autocomplete, Stack, TextField } from '@mui/material';
+import { Alert, Stack, TextField } from '@mui/material';
+import VirtualAutocomplete from '@/components/ui/VirtualAutocomplete';
 import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { formatExpiry } from '@/utils/expiryDates';
@@ -326,7 +327,7 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
       slotProps={{ inputLabel: { shrink: true }, htmlInput: { dir: 'ltr', autoComplete: 'off' } }} />
     {(pack.gtin || pack.serialNumber || choices) && <EntryRow
       fieldRefs={[...(choices ? [rowRef] : []), gtinRef, batchRef, expiryRef, serialRef, okRef]}>
-      {choices && <Autocomplete size="small" sx={{ flex: 3, minWidth: 260 }} options={choices} value={chosen}
+      {choices && <VirtualAutocomplete size="small" sx={{ flex: 3, minWidth: 260 }} options={choices} value={chosen}
         onChange={(event, row) => setChosen(row)} getOptionLabel={rowLabel}
         isOptionEqualToValue={(option, value) => option.rowId === value.rowId} autoHighlight openOnFocus
         renderInput={(params) => <TextField {...params} label="البند" inputRef={rowRef} />} />}
@@ -336,7 +337,7 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
       {packField('serialNumber', 'السيريال', serialRef, { flex: 2, minWidth: 160 })}
       <OkButton okRef={okRef} onClick={sendFields} updating={false} />
     </EntryRow>}
-    {productChoices && <Autocomplete size="small" sx={{ maxWidth: 520 }} options={productChoices} value={null}
+    {productChoices && <VirtualAutocomplete size="small" sx={{ maxWidth: 520 }} options={productChoices} value={null}
       onChange={(event, product) => product && intoEntryRow(product.value, null)}
       getOptionLabel={(product) => (product.detail ? `${product.label} · ${product.detail}` : product.label)}
       isOptionEqualToValue={(option, value) => option.value === value.value} autoHighlight openOnFocus

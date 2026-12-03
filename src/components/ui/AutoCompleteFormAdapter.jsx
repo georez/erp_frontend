@@ -1,5 +1,6 @@
 import { useDebounce } from 'use-debounce';
-import { Autocomplete, TextField } from '@mui/material';
+import { TextField } from '@mui/material';
+import VirtualAutocomplete from './VirtualAutocomplete';
 import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
@@ -66,7 +67,7 @@ export default function AutoCompleteFormAdapter({
   const hasError = showsError({ changed, tryToSubmit, isValid });
 
   return (
-    <Autocomplete
+    <VirtualAutocomplete
       autoHighlight
       includeInputInList
       selectOnFocus

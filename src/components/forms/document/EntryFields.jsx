@@ -1,7 +1,8 @@
 'use client';
 
 import CheckIcon from '@mui/icons-material/Check';
-import { Autocomplete, Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Stack, TextField, Typography } from '@mui/material';
+import VirtualAutocomplete from '@/components/ui/VirtualAutocomplete';
 import { useState } from 'react';
 import { Combobox } from '@/components/ui/ComboBox2';
 import { normalizeDecimalText } from '@/utils/decimals';
@@ -186,7 +187,7 @@ export function BatchPicker({
     </Stack>
   </li>;
 
-  return <Autocomplete size="small" sx={{ flex: 2, minWidth: 210 }}
+  return <VirtualAutocomplete size="small" sx={{ flex: 2, minWidth: 210 }}
     options={allOptions} value={value} onChange={(event, next) => onChange(next)}
     getOptionLabel={batchLabel} isOptionEqualToValue={sameBatch}
     inputValue={inputValue} onInputChange={(event, next) => setInputValue(next)}

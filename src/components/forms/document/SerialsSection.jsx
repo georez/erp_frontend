@@ -1,6 +1,7 @@
 'use client';
 
-import { Autocomplete, Box, Stack, TextField, Typography } from '@mui/material';
+import { Box, Stack, TextField, Typography } from '@mui/material';
+import VirtualAutocomplete from '@/components/ui/VirtualAutocomplete';
 import { useMemo, useRef, useState } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
 import { isFull, limitOf, partlySerialized } from '@/utils/serialScans';
@@ -140,7 +141,7 @@ export function SerialsSection({ rows, editable, onAdd, onDelete, actions }) {
       {editable && actions}
     </Stack>
     {editable && <EntryRow fieldRefs={[rowRef, serialRef, okRef]}>
-      <Autocomplete size="small" sx={{ flex: 3, minWidth: 200 }} options={rows} value={chosen}
+      <VirtualAutocomplete size="small" sx={{ flex: 3, minWidth: 200 }} options={rows} value={chosen}
         onChange={(event, row) => choose(row)} getOptionLabel={rowLabel}
         isOptionEqualToValue={(option, value) => option.rowId === value.rowId} renderOption={renderOption}
         autoHighlight openOnFocus noOptionsText="لا توجد بنود في المستند"
