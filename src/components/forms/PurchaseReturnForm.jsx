@@ -351,7 +351,7 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
       onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       // Not while the goods' cost isn't known (a line's stock isn't enough to return), nor while a line with a bonus
       // goes back only in part: posting would refuse either
       nextStep={{

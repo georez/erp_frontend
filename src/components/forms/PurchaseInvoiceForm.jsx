@@ -406,7 +406,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
 
   const editingExistingLine = lineRow.entry.productId != null && lineOfProduct(lineRow.entry.productId) != null;
   const editingExistingBatch = batchRows.some((row) => row.productId === batchRow.entry.productId
-    && row.batchNumber === batchRow.entry.batchNumber.trim()
+    && row.batchNumber === batchRow.entry.batchNumber.trim().toUpperCase()
     && formatExpiry(row.expiryDate) === batchRow.entry.expiryDate);
 
   const status = invoice?.status === 'BATCHES'
@@ -463,6 +463,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       <TextDateTimeField kind="date" label="تاريخ فاتورة المورد" value={header.supplierInvoiceDate}
         disabled={!editable} sx={{ flex: '0 0 210px' }}
         onChange={(supplierInvoiceDate) => doc.editHeader({ supplierInvoiceDate })}
+        onIncompleteChange={(incomplete) => doc.setFieldIncomplete('supplierInvoiceDate', incomplete)}
         onAccept={(supplierInvoiceDate) => doc.changeHeader({ supplierInvoiceDate })}
         onBlur={() => doc.saveHeader()} />
       <DescriptionField value={header.description} disabled={!editable}
@@ -531,7 +532,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       </Box>
     </SideBySide>}
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved} nextStep={nextStep}
       onDeleteDraft={deleteThisDraft} onNew={newInvoice}
       onPrint={invoice ? () => openPrintout('purchase-invoice', invoice.id) : undefined}>
       <Total label="الصافي بدون ضريبة" value={invoice?.netTotal ?? '0'} />

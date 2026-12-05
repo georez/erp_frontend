@@ -3,6 +3,7 @@ import { CSRF_HEADER_NAME, CSRF_REJECTED_HEADER, CSRF_SECRET_COOKIE_NAME } from 
 import { createCsrfSecret, csrfSecretCookieOptions, isValidCsrfToken, needsCsrfToken } from "./utils/csrfTokens";
 import { BACKEND_URL, forwardedForHeader } from "./utils/backend";
 import { loginUrlWithoutCredentials } from "./utils/loginRedirect";
+import { expiresWithinAMinute } from "./utils/tokenExpiry";
 
 // Secure cookies are only sent over HTTPS. Set COOKIE_SECURE=true wherever the app is served over HTTPS
 // (together with app.cookies.secure=true in the backend); leave unset for local development over HTTP.
@@ -83,7 +84,9 @@ async function verifyAccessToken(request) {
     // No cookie: nothing for the backend to verify
     const isAccessTokenValid = !!accessToken && await verifyAccessTokenWithAuthServer(request, accessToken);
 
-    if (!accessToken || !isAccessTokenValid) {
+    // Renewed when it runs out within a minute too: the page's requests would fail with 401 before the page's own
+    // check renews it (a minute after loading, and never on a printout)
+    if (!isAccessTokenValid || expiresWithinAMinute(accessToken)) {
       const refreshedTokens = await refreshAccessTokenWithAuthServer(request);
       if (refreshedTokens) {
         const response = NextResponse.next();
@@ -93,6 +96,10 @@ async function verifyAccessToken(request) {
         response.cookies.set('refresh_token', refreshedTokens.refreshToken,
           { httpOnly: true, secure: COOKIE_SECURE, path: '/', maxAge: 24 * 60 * 60, sameSite: 'strict' });
         return response;
+      }
+      // Not renewed, but still good for now: the page's own check takes over
+      if (isAccessTokenValid) {
+        return undefined;
       }
 
       const currentPath = pathname + search;

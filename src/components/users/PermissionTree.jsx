@@ -12,6 +12,20 @@ const screenPermissions = (screen) => Object.keys(screen.permissions);
 const modulePermissions = (module) => module.screens.flatMap(screenPermissions);
 
 /**
+ * The permission tree where the user may read the permissions to choose from (catalog given); without that permission
+ * (catalog null) a note in its place, the permissions staying as they are; nothing while the catalog loads.
+ */
+export function PermissionsOrNote({ catalog, ...tree }) {
+  if (catalog === null) {
+    return <Alert severity="info">
+      عرض الصلاحيات وتعديلها يحتاج صلاحية «عرض قائمة الصلاحيات المتاحة» (شاشة الأدوار). ما يُحفظ هنا يُبقي الصلاحيات
+      كما هي.
+    </Alert>;
+  }
+  return catalog ? <PermissionTree catalog={catalog} {...tree} /> : null;
+}
+
+/**
  * The permissions to choose from (GET /api/permissions), as checkboxes: module, then screen, then one per permission
  * (one per endpoint). A module's and a screen's own checkbox selects all of theirs. A search narrows the screens to
  * those whose title or a permission's label has the text.

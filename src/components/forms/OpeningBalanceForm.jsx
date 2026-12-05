@@ -71,7 +71,7 @@ const entryFromLine = (line) => ({
 /** Whether the entry row is one of the lines: OK then replaces it. */
 const isOneOfTheLines = (entry, lines) => entry.productId != null && lines.some((line) =>
   line.productId === entry.productId
-  && line.batchNumber === entry.batchNumber.trim()
+  && line.batchNumber === entry.batchNumber.trim().toUpperCase()
   && formatExpiry(line.expiryDate) === entry.expiryDate);
 
 const gridColumns = (isPosted, onDelete) => [
@@ -194,7 +194,7 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
       onDelete={deleteSerial} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       nextStep={{ onClick: post, disabled: lines.length === 0 }}
       onDeleteDraft={deleteThisDraft} onNew={newOpeningBalance}
       onPrint={openingBalance ? () => openPrintout('opening-balance', openingBalance.id) : undefined}>

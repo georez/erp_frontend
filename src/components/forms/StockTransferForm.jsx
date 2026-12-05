@@ -442,7 +442,7 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
       </Box>
     </SideBySide>}
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved} nextStep={nextStep}
       otherSteps={otherSteps} onDeleteDraft={deleteThisDraft} onNew={newTransfer}
       onPrint={transfer ? () => openPrintout('stock-transfer', transfer.id) : undefined}>
       <Total label="إجمالي الكمية" value={totalQuantity(lines)} />

@@ -205,7 +205,8 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
     if (hasErrors(nextErrors)) {
       return;
     }
-    const scanned = { batchNumber: batchNumber || null, expiryDate: expiryDate || null };
+    // Lots are kept upper case, as the backend keeps them, so a lot typed in matches its row
+    const scanned = { batchNumber: batchNumber ? batchNumber.trim().toUpperCase() : null, expiryDate: expiryDate || null };
     const toEntryRow = () => {
       const product = scannedProduct(rows ?? [], productIds);
       if (product.error) {
@@ -213,6 +214,11 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
         return;
       }
       intoEntryRow(product.productId, scanned);
+      // The entry row takes no serial: the pack is scanned again once its line is saved, and its serials can be named
+      if (serial.serialNumber) {
+        setMessage((previous) => previous ?? `أُدخل الصنف في سطر الإدخال، ولم يُسجَّل السيريال ${serial.serialNumber}: `
+          + 'احفظ السطر ثم امسح العبوة مرة أخرى حين يظهر قسم السيريالات');
+      }
     };
     if (!rows) {
       toEntryRow();
@@ -324,7 +330,7 @@ export function ScanBox({ products, rows, onAdd, onScanPiece, onProduct }) {
         sendFields();
       }
     } : undefined}
-    slotProps={{ htmlInput: { dir: 'ltr' } }} />;
+    slotProps={{ htmlInput: { dir: 'ltr', ...(name === 'batchNumber' && { maxLength: 50 }) } }} />;
 
   return <Stack spacing={1} sx={{ flexShrink: 0 }}>
     <TextField size="small" label="امسح باركود الصنف أو كود DataMatrix" autoFocus inputRef={scanRef}

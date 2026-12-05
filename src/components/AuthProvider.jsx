@@ -3,24 +3,24 @@
 import { createCsrfFetch } from '@/utils/csrfClientUtils';
 import { useRouter } from 'next/navigation';
 import { createContext, useEffect, useState } from 'react';
-import { jwtDecode } from 'jwt-decode';
+import { expiresWithinAMinute } from '@/utils/tokenExpiry';
 
-function expireWithinOneMinute(token) {
-  try {
-    const { exp } = jwtDecode(token);
-
-    if (typeof exp !== 'number') {
-      return true;
-    }
-
-    const nowInSeconds = Math.floor(Date.now() / 1000);
-    return nowInSeconds >= exp - 60;
-  } catch {
-    return true;
+/**
+ * Renews the session's tokens when the access token runs out within a minute. One window at a time: the browser's
+ * windows share the cookies, and each refresh token works once, so a window that renewed them leaves the next one
+ * nothing to do; windows renewing at once (waking from sleep together) could otherwise present a token two
+ * generations old, which ends the session. Without Web Locks (a page not served over HTTPS or from localhost), each
+ * window on its own.
+ */
+async function refreshTokenIfNeeded(csrfFetch, router, setAccessToken) {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request('erp-session-refresh',
+      () => checkAndRefreshToken(csrfFetch, router, setAccessToken));
   }
+  return checkAndRefreshToken(csrfFetch, router, setAccessToken);
 }
 
-async function refreshTokenIfNeeded(csrfFetch, router, setAccessToken) {
+async function checkAndRefreshToken(csrfFetch, router, setAccessToken) {
   const verifyResponse = await csrfFetch('/api/login/verify', {
     method: 'POST',
     credentials: 'include',
@@ -29,7 +29,7 @@ async function refreshTokenIfNeeded(csrfFetch, router, setAccessToken) {
   if (verifyResponse.ok) {
     const data = await verifyResponse.json();
     if (data && data.accessToken) {
-      if (!expireWithinOneMinute(data.accessToken)) {
+      if (!expiresWithinAMinute(data.accessToken)) {
         return;
       }
     }

@@ -62,12 +62,13 @@ export function Permitted({ allowed, children }) {
  *                 next one (a sales invoice posted without its batches phase); allowed: false when a permission
  *                 that isn't an endpoint's is missing too (sales:post-without-batches)
  * @param pending  how many requests are still to be answered
+ * @param headerUnsaved the header shown can't be saved yet (useDocument): no creating or taking a step until it can
  * @param onPrint  opens the document's printout, for a document that has one; offered once it's saved, to a user who
  *                 may print it (GET {api}/{id}/print)
  */
 export function DocumentActions({
-  api, isNew, isDraft, pending, newStep, newStepRef, nextStep, otherSteps = [], onDeleteDraft, onNew, onPrint,
-  children,
+  api, isNew, isDraft, pending, headerUnsaved = false, newStep, newStepRef, nextStep, otherSteps = [], onDeleteDraft,
+  onNew, onPrint, children,
 }) {
   const permissions = usePermissions();
   const mayCreate = permissions.has(`POST ${api}`);
@@ -78,7 +79,7 @@ export function DocumentActions({
   const waiting = pending > 0;
   return <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
     {isNew && newStep && <Permitted allowed={mayCreate}>
-      <Button ref={newStepRef} variant="contained" startIcon={newStep.icon} disabled={waiting || !mayCreate}
+      <Button ref={newStepRef} variant="contained" startIcon={newStep.icon} disabled={waiting || headerUnsaved || !mayCreate}
         onClick={newStep.onClick}>
         {newStep.label}
       </Button>
@@ -86,13 +87,13 @@ export function DocumentActions({
     {isDraft && <>
       <Permitted allowed={mayTake(nextStep)}>
         <Button variant="contained" color="success" startIcon={nextStep.icon ?? <SendIcon />}
-          disabled={waiting || nextStep.disabled || !mayTake(nextStep)} onClick={nextStep.onClick}>
+          disabled={waiting || headerUnsaved || nextStep.disabled || !mayTake(nextStep)} onClick={nextStep.onClick}>
           {nextStep.label ?? 'ترحيل'}
         </Button>
       </Permitted>
       {otherSteps.map((step) => <Permitted key={step.key} allowed={mayTake(step)}>
         <Button variant="outlined" color="success" startIcon={step.icon ?? <SendIcon />}
-          disabled={waiting || step.disabled || !mayTake(step)} onClick={step.onClick}>
+          disabled={waiting || headerUnsaved || step.disabled || !mayTake(step)} onClick={step.onClick}>
           {step.label}
         </Button>
       </Permitted>)}

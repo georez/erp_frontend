@@ -329,10 +329,14 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
 
   /** A scan's product, and a pack's lot and expiry, into the entry row: to enter its line. */
   const scannedIntoEntryRow = (productId, pack) => {
+    // Against an invoice the batch is picked from the invoice's: the pack's, which the line's OK checks it sold
+    const batch = againstInvoice && pack?.batchNumber && pack?.expiryDate
+      ? { batchNumber: pack.batchNumber, expiryDate: pack.expiryDate }
+      : null;
     entryRow.fill({
-      ...EMPTY_ENTRY, productId, batchNumber: pack?.batchNumber ?? '',
+      ...EMPTY_ENTRY, productId, batch, batchNumber: pack?.batchNumber ?? '',
       expiryDate: formatExpiry(pack?.expiryDate),
-    }, batchRef);
+    }, batch ? quantityRef : batchRef);
     return null;
   };
 
@@ -357,7 +361,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     <DocumentAlerts loadError={doc.loadError} optionsError={customers.error ?? warehouses.error ?? products.error}
       headerWarning={entryRow.errors.header} />
 
-    {editable && <ScanBox products={products.options} rows={salesReturn ? serialRows : null}
+    {editable && <ScanBox products={productOptions} rows={salesReturn ? serialRows : null}
       onScanPiece={(productId, piece) => doc.sendToDraft('/scanned-pieces', 'POST', { productId, ...piece })}
       onProduct={scannedIntoEntryRow} />}
 
@@ -401,7 +405,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
       onDelete={deleteSerial} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       nextStep={{ onClick: postReturn, disabled: !hasLines || salesReturn?.stockValue == null }}
       onDeleteDraft={deleteThisDraft} onNew={newReturn}
       onPrint={salesReturn ? () => openPrintout('sales-return', salesReturn.id) : undefined}>

@@ -267,6 +267,7 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
           fieldRef={datetimeRef} labelledBy={`${formId}-datetime`}
           helperText={editable && !header.documentDatetime ? 'فارغ: عند الترحيل' : undefined}
           onChange={(documentDatetime) => doc.editHeader({ documentDatetime })}
+          onIncompleteChange={(incomplete) => doc.setFieldIncomplete('documentDatetime', incomplete)}
           onAccept={(documentDatetime) => choose({ documentDatetime })} onBlur={() => saveIfComplete()} />
       </Field>
       <Field id={`${formId}-reference`} label="رقم المرجع" error={shownErrors.reference}>
@@ -285,7 +286,7 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
 
     <Box sx={{ flex: 1 }} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={doc.isDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={doc.isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       newStep={{ onClick: saveNew, label: 'حفظ', icon: <SaveIcon /> }} newStepRef={saveRef}
       nextStep={{ onClick: () => sendAndReloadBalances('/post'), disabled: hasErrors(errors) }}
       onDeleteDraft={deleteThisDraft} onNew={newDocument}

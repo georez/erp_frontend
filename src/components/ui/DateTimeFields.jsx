@@ -1,6 +1,6 @@
 'use client';
 
-import { useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { DatePicker, DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -48,17 +48,24 @@ const parse = (value, valueFormat) => (value ? dayjs(value, valueFormat, true) :
  * @param onAccept a date picked from the calendar (or cleared), to save it at once; leaving the field calls onBlur
  * @param fieldRef for Enter moving between fields (moveOnEnter): focuses the field, and tells whether a key pressed
  *                 came from inside it
+ * @param onIncompleteChange (incomplete) => told whether the picker holds a date only partly typed: the form's value
+ *                 is still the last whole one, so what's saved isn't what's shown (a form holds back its saving then)
  */
 export function TextDateTimeField({
   kind, value, onChange, onAccept, onBlur, label, disabled, helperText, fullWidth, sx, fieldRef, labelledBy,
+  onIncompleteChange,
 }) {
   const { Picker, valueFormat, shown } = KINDS[kind];
   const [picked, setPicked] = useState(() => parse(value, valueFormat));
   // The value the picker last showed: another one (a document loaded, a form cleared) is shown in its place
   const [pickedFrom, setPickedFrom] = useState(value);
+  // Some of its parts typed and some not (01/MM/YYYY, or a whole date's day deleted): the picker's value is then
+  // null, as for an empty field, so it's told from the parts themselves
+  const [partlyTyped, setPartlyTyped] = useState(false);
   if (value !== pickedFrom) {
     setPickedFrom(value);
     setPicked(parse(value, valueFormat));
+    setPartlyTyped(false);
   }
 
   const pickerFieldRef = useRef(null);
@@ -72,10 +79,26 @@ export function TextDateTimeField({
   const isWhole = (next) => next == null || next.isValid();
   const textOf = (next) => (next == null ? '' : next.format(valueFormat));
 
+  /** Reads the parts once the field has drawn what was typed. */
+  const checkParts = () => setTimeout(() => {
+    const sections = pickerFieldRef.current?.getSections() ?? [];
+    const typed = sections.filter((section) => section.value !== '').length;
+    setPartlyTyped(typed > 0 && typed < sections.length);
+  }, 0);
+
+  // Told when it changes, and that nothing is half typed any more once the field goes
+  const incomplete = partlyTyped || !isWhole(picked);
+  const reportIncomplete = useEffectEvent((now) => onIncompleteChange?.(now));
+  useEffect(() => {
+    reportIncomplete(incomplete);
+  }, [incomplete]);
+  useEffect(() => () => reportIncomplete(false), []);
+
   return <PickerProvider>
     <Picker value={picked} format={shown} label={label} disabled={disabled}
       onChange={(next) => {
         setPicked(next);
+        checkParts();
         if (isWhole(next)) {
           setPickedFrom(textOf(next));
           onChange(textOf(next));
@@ -86,7 +109,11 @@ export function TextDateTimeField({
       slotProps={{
         // The field's own ref (the picker takes none): focusField for Enter moving into it
         field: { clearable: !disabled, fieldRef: pickerFieldRef },
-        textField: { size: 'small', fullWidth, helperText, onBlur, sx, ref: rootRef, 'aria-labelledby': labelledBy },
+        textField: {
+          size: 'small', fullWidth, helperText, onBlur, sx, ref: rootRef, 'aria-labelledby': labelledBy,
+          // A part typed into an empty field changes no value: the keys say it
+          onKeyUp: checkParts, onPaste: checkParts,
+        },
       }} />
   </PickerProvider>;
 }

@@ -96,7 +96,7 @@ const entryFromLine = (line) => ({
 /** Whether the entry row is one of the lines: OK then replaces it. */
 const isOneOfTheLines = (entry, lines) => entry.productId != null && lines.some((line) =>
   line.productId === entry.productId
-  && line.batchNumber === entry.batchNumber.trim()
+  && line.batchNumber === entry.batchNumber.trim().toUpperCase()
   && formatExpiry(line.expiryDate) === entry.expiryDate);
 
 /** A batch of the panel as the entry row shows it: counted as what the warehouse has, until the count is typed. */
@@ -364,7 +364,7 @@ ${missingSerials}`,
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
       onDelete={deleteSerial} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       nextStep={{ onClick: post, disabled: cantPost(lines) }}
       onDeleteDraft={deleteThisDraft} onNew={newAdjustment}
       onPrint={adjustment ? () => openPrintout('stock-adjustment', adjustment.id) : undefined} />

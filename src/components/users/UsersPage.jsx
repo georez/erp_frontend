@@ -13,7 +13,7 @@ import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { fetchJson } from '@/utils/fetchJson';
 import { usePermissions } from '@/utils/usePermissions';
-import PermissionTree from './PermissionTree';
+import { PermissionsOrNote } from './PermissionTree';
 import { newPasswordProblem, PASSWORD_MAX_LENGTH } from './passwords';
 import { sendJson } from './sendJson';
 
@@ -31,8 +31,11 @@ const shownDateTime = (value) => (value ? dayjs(value).format('DD/MM/YYYY HH:mm'
 export default function UsersPage() {
   const permissions = usePermissions();
   const { data: users, error: usersError, mutate: reloadUsers } = useSWR(USERS_URL, fetchJson);
-  const { data: catalog, error: catalogError } = useSWR(
-    permissions.has('GET /api/permissions') ? '/api/permissions' : null, fetchJson, { revalidateOnFocus: false });
+  const mayReadCatalog = permissions.has('GET /api/permissions');
+  const { data: loadedCatalog, error: catalogError } = useSWR(
+    mayReadCatalog ? '/api/permissions' : null, fetchJson, { revalidateOnFocus: false });
+  // null: not the user's to read (the editors say so in its place); undefined while it loads
+  const catalog = mayReadCatalog ? loadedCatalog : null;
   const { data: roles } = useSWR(permissions.has('GET /api/roles') ? '/api/roles' : null, fetchJson);
   // The user chosen: their id, NEW for one being added, null for none
   const [chosen, setChosen] = useState(null);
@@ -58,12 +61,12 @@ export default function UsersPage() {
       </Stack>
       <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
         {catalogError && <Alert severity="error">{catalogError.message}</Alert>}
-        {chosen === NEW && catalog && <NewUserForm catalog={catalog} roles={roles ?? []}
+        {chosen === NEW && <NewUserForm catalog={catalog} roles={roles ?? []}
           onSaved={async (user) => {
             await reloadUsers();
             setChosen(user.id);
           }} />}
-        {chosen != null && chosen !== NEW && catalog && <UserEditor key={chosen} userId={chosen} catalog={catalog}
+        {chosen != null && chosen !== NEW && <UserEditor key={chosen} userId={chosen} catalog={catalog}
           roles={roles ?? []} onChanged={() => reloadUsers()} />}
         {chosen == null && <Typography color="text.secondary" sx={{ mt: 6 }}>
           اختر مستخدماً من القائمة، أو أضف مستخدماً جديداً.
@@ -139,7 +142,7 @@ function NewUserForm({ catalog, roles, onSaved }) {
       <Button variant="contained" disabled={!ready || sending} onClick={save}>إضافة المستخدم</Button>
     </Box>
     <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>صلاحيات خاصة بالمستخدم (فوق صلاحيات دوره)</Typography>
-    <PermissionTree catalog={catalog} selected={selected} onChange={setSelected} fromRole={rolePermissions} />
+    <PermissionsOrNote catalog={catalog} selected={selected} onChange={setSelected} fromRole={rolePermissions} />
   </Stack>;
 }
 
@@ -242,7 +245,7 @@ function UserEditor({ userId, catalog, roles, onChanged }) {
       <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
         صلاحيات خاصة بالمستخدم (فوق صلاحيات دوره)
       </Typography>
-      <PermissionTree catalog={catalog} selected={shownSelected} onChange={setSelected} fromRole={rolePermissions}
+      <PermissionsOrNote catalog={catalog} selected={shownSelected} onChange={setSelected} fromRole={rolePermissions}
         disabled={!mayChange} />
     </>}
 

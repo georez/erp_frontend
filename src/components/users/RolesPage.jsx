@@ -10,7 +10,7 @@ import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { fetchJson } from '@/utils/fetchJson';
 import { usePermissions } from '@/utils/usePermissions';
-import PermissionTree from './PermissionTree';
+import { PermissionsOrNote } from './PermissionTree';
 import { sendJson } from './sendJson';
 
 const ROLES_URL = '/api/roles';
@@ -23,8 +23,11 @@ const NEW = 'new';
 export default function RolesPage() {
   const permissions = usePermissions();
   const { data: roles, error: rolesError, mutate: reloadRoles } = useSWR(ROLES_URL, fetchJson);
-  const { data: catalog, error: catalogError } = useSWR(
-    permissions.has('GET /api/permissions') ? '/api/permissions' : null, fetchJson, { revalidateOnFocus: false });
+  const mayReadCatalog = permissions.has('GET /api/permissions');
+  const { data: loadedCatalog, error: catalogError } = useSWR(
+    mayReadCatalog ? '/api/permissions' : null, fetchJson, { revalidateOnFocus: false });
+  // null: not the user's to read (the editor says so in its place); undefined while it loads
+  const catalog = mayReadCatalog ? loadedCatalog : null;
   // The role chosen: its id, NEW for one being added, null for none
   const [chosen, setChosen] = useState(null);
 
@@ -47,7 +50,7 @@ export default function RolesPage() {
       </Stack>
       <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
         {catalogError && <Alert severity="error">{catalogError.message}</Alert>}
-        {chosen != null && catalog && <RoleEditor key={chosen} roleId={chosen === NEW ? null : chosen}
+        {chosen != null && <RoleEditor key={chosen} roleId={chosen === NEW ? null : chosen}
           catalog={catalog}
           onSaved={async (role) => {
             await reloadRoles();
@@ -128,6 +131,6 @@ function RoleEditor({ roleId, catalog, onSaved, onDeleted }) {
         حذف الدور
       </Button>}
     </Stack>
-    <PermissionTree catalog={catalog} selected={shownSelected} onChange={setSelected} disabled={!maySave} />
+    <PermissionsOrNote catalog={catalog} selected={shownSelected} onChange={setSelected} disabled={!maySave} />
   </Stack>;
 }

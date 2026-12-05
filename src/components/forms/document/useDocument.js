@@ -49,7 +49,7 @@ export function useDocument({
   const urlOf = (id, path = '') => `${api}/${id}${path}`;
   const { data: document, error: loadError } = useSWR(
     documentId ? urlOf(documentId) : null, fetchJson, { revalidateOnFocus: false });
-  const draftIdRef = useDraftId(documentId);
+  const { draftIdRef, newDocumentRef } = useDraftId(documentId);
   const shown = useHeaderShown(documentId, document, emptyHeader, headerFrom);
 
   const isNew = !documentId;
@@ -58,10 +58,36 @@ export function useDocument({
   // Also while the document loads, so the entry row stays mounted (and focused) when a first line creates the draft
   const editable = !isPosted;
 
+  // The header fields holding a date only partly typed (TextDateTimeField's onIncompleteChange)
+  const [incompleteFields, setIncompleteFields] = useState([]);
+  const setFieldIncomplete = (field, incomplete) => setIncompleteFields((previous) => {
+    if (previous.includes(field) === incomplete) {
+      return previous;
+    }
+    return incomplete ? [...previous, field] : previous.filter((other) => other !== field);
+  });
+  // What's shown can't be saved (a field too long, a date half typed): the draft keeps what it had, so it isn't
+  // created or posted until it can (DocumentActions)
+  const headerUnsaved = editable && (headerTooLong(shown.header) || incompleteFields.length > 0);
+
   const openInWindow = (id) => {
     const idPart = id == null ? '' : `&${idParam}=${encodeURIComponent(id)}`;
     updateOpenFormUrl(`${page}?formTitle=${encodeURIComponent(formTitle)}${idPart}`);
   };
+
+  /**
+   * The document a request queued now is for, read when it's sent: the window's draft now, or the one the new
+   * document's first line creates (none until then). Taken when it's queued, so a request still waiting when the
+   * window moves to another document (one whose number was typed, Back, Forward) goes to its own.
+   */
+  const targetNow = () => {
+    const id = draftIdRef.current;
+    const newDocument = newDocumentRef.current;
+    return () => id ?? newDocument.id;
+  };
+
+  /** Whether the window still shows the document a request was for. */
+  const stillShows = (id) => draftIdRef.current === id;
 
   /**
    * Sends a request to the document, shows what it answers with (and any warning it returned), or loads the document
@@ -89,15 +115,19 @@ export function useDocument({
   /**
    * Saves the header to the draft if it differs from what the draft has. A new document's first line saves it. Not
    * while a field is too long: the backend would refuse it, and the header read again would lose what was typed; the
-   * field stays red until shortened, and leaving it then saves the rest too (a choice made meanwhile).
+   * field stays red until shortened, and leaving it then saves the rest too (a choice made meanwhile). Nor while a date
+   * is half typed: the picker gives the form an empty date then, which would be saved as none.
    */
   const saveHeader = (next = shown.header) => {
-    if (!isDraft || headerTooLong(next) || sameBody(headerBody(next), headerBody(headerFrom(document)))) {
+    if (!isDraft || headerTooLong(next) || incompleteFields.length > 0
+      || sameBody(headerBody(next), headerBody(headerFrom(document)))) {
       return;
     }
+    const target = targetNow();
     requests.enqueue(async () => {
-      const saved = await sendAndShow(draftIdRef.current, '', 'PUT', headerBody(next));
-      if (!saved) {
+      const id = target();
+      const saved = await sendAndShow(id, '', 'PUT', headerBody(next));
+      if (!saved && stillShows(id)) {
         shown.readAgain();
       }
     });
@@ -116,37 +146,59 @@ export function useDocument({
    * Sends a line; about: what it's for (its product), named if it's refused. A new document's first line creates the
    * draft with the header first, and the window opens it.
    */
-  const addLine = (line, about) => requests.enqueue(async () => {
-    const createsTheDraft = draftIdRef.current == null;
-    if (createsTheDraft) {
+  const addLine = (line, about) => {
+    const target = targetNow();
+    const newDocument = newDocumentRef.current;
+    return requests.enqueue(async () => {
+      let id = target();
+      const createsTheDraft = id == null;
+      if (createsTheDraft) {
+        const created = await requests.send(api, 'POST', headerBody(shown.header));
+        if (!created) {
+          return false;
+        }
+        id = created.id;
+        newDocument.id = id;
+        // Unless the window has moved on to another document meanwhile: it isn't taken from there
+        if (newDocumentRef.current === newDocument) {
+          draftIdRef.current = id;
+        }
+      }
+      const saved = await sendAndShow(id, '/lines', 'PUT', line);
+      if (createsTheDraft && stillShows(id)) {
+        openInWindow(id);
+      }
+      return saved;
+    }, about);
+  };
+
+  /** Creates the draft from the header, for a document without lines; the window opens it. True if it was created. */
+  const createFromHeader = () => {
+    const newDocument = newDocumentRef.current;
+    return requests.enqueue(async () => {
       const created = await requests.send(api, 'POST', headerBody(shown.header));
       if (!created) {
         return false;
       }
-      draftIdRef.current = created.id;
-    }
-    const saved = await sendAndShow(draftIdRef.current, '/lines', 'PUT', line);
-    if (createsTheDraft) {
-      openInWindow(draftIdRef.current);
-    }
-    return saved;
-  }, about);
-
-  /** Creates the draft from the header, for a document without lines; the window opens it. True if it was created. */
-  const createFromHeader = () => requests.enqueue(async () => {
-    const created = await requests.send(api, 'POST', headerBody(shown.header));
-    if (!created) {
-      return false;
-    }
-    draftIdRef.current = created.id;
-    await mutateCache(urlOf(created.id), created, { revalidate: false });
-    openInWindow(created.id);
-    return true;
-  });
+      newDocument.id = created.id;
+      await mutateCache(urlOf(created.id), created, { revalidate: false });
+      if (newDocumentRef.current === newDocument) {
+        draftIdRef.current = created.id;
+        openInWindow(created.id);
+      }
+      return true;
+    });
+  };
 
   /** Sends a request to the draft (DELETE "/lines/3", POST "/post", PUT "/lines/3/batches" with a body...). */
-  const sendToDraft = (path, method, body) =>
-    requests.enqueue(() => sendAndShow(draftIdRef.current, path, method, body));
+  const sendToDraft = (path, method, body) => {
+    const target = targetNow();
+    return requests.enqueue(async () => {
+      const id = target();
+      // A new document whose first line wasn't created: nothing to send to
+      return id != null && sendAndShow(id, path, method, body);
+    });
+  };
 
   /**
    * Loads the document again and shows it: what it was shown with may have changed since (another document took stock
@@ -165,24 +217,36 @@ export function useDocument({
     if (!await confirm({ title: question, confirmLabel: 'حذف', color: 'error' })) {
       return false;
     }
-    return requests.enqueue(async () => (await requests.send(urlOf(draftIdRef.current), 'DELETE')) != null);
+    const target = targetNow();
+    return requests.enqueue(async () => {
+      const id = target();
+      const deleted = (await requests.send(urlOf(id), 'DELETE')) != null;
+      // True only while the window still shows it: the form then opens a new document in its place
+      return deleted && stillShows(id);
+    });
   };
 
   /**
    * Sends a request whose answer is another document (POST "/reverse" answers with the reversing entry), and opens
    * that one in the window; true if it was answered.
    */
-  const sendAndOpenAnswer = (path, method, body) => requests.enqueue(async () => {
-    const answered = await requests.send(urlOf(draftIdRef.current, path), method, body);
-    if (!answered) {
-      return false;
-    }
-    await mutateCache(urlOf(answered.id), answered, { revalidate: false });
-    // The document sent from changed too (e.g. it's now reversed)
-    await mutateCache(urlOf(draftIdRef.current));
-    openDocument(answered.id);
-    return true;
-  });
+  const sendAndOpenAnswer = (path, method, body) => {
+    const target = targetNow();
+    return requests.enqueue(async () => {
+      const id = target();
+      const answered = await requests.send(urlOf(id, path), method, body);
+      if (!answered) {
+        return false;
+      }
+      await mutateCache(urlOf(answered.id), answered, { revalidate: false });
+      // The document sent from changed too (e.g. it's now reversed)
+      await mutateCache(urlOf(id));
+      if (stillShows(id)) {
+        openDocument(answered.id);
+      }
+      return true;
+    });
+  };
 
   /** Another document in the window (e.g. one whose number was typed). */
   const openDocument = (id) => openInWindow(id);
@@ -190,6 +254,7 @@ export function useDocument({
   /** A new document in the window, its header empty. */
   const openNew = () => {
     draftIdRef.current = null;
+    newDocumentRef.current = { id: null };
     shown.setHeader(emptyHeader);
     openInWindow(null);
   };
@@ -209,6 +274,9 @@ export function useDocument({
     editHeader,
     saveHeader,
     changeHeader,
+    // (field, incomplete): a header date field's onIncompleteChange reports through it
+    setFieldIncomplete,
+    headerUnsaved,
     // The draft's requests, one at a time; pending: how many are still to be answered
     createFromHeader,
     addLine,
@@ -225,16 +293,25 @@ export function useDocument({
 }
 
 /**
- * The id the queued requests go to: the window's document, or the draft a first line just created, which a second
- * line queued right behind it must use before the window has moved on to it. It follows the window's URL (Back to a
- * new document: none).
+ * draftIdRef: the window's document, or the draft a first line just created, before the window has moved on to it. It
+ * follows the window's URL (Back to a new document: none).
+ *
+ * newDocumentRef: the new document being typed in the window, { id } once its first line created it. Lines queued
+ * behind that first one go to the draft it created; a new document typed after the window moved elsewhere is
+ * another one.
  */
 function useDraftId(documentId) {
   const draftIdRef = useRef(documentId ?? null);
+  const newDocumentRef = useRef({ id: null });
   useEffect(() => {
-    draftIdRef.current = documentId ?? null;
+    const shownNow = documentId ?? null;
+    // Not the draft the window just opened after creating it: another document (or a new one)
+    if (shownNow !== draftIdRef.current) {
+      draftIdRef.current = shownNow;
+      newDocumentRef.current = { id: null };
+    }
   }, [documentId]);
-  return draftIdRef;
+  return { draftIdRef, newDocumentRef };
 }
 
 /**

@@ -235,6 +235,8 @@ function OpenEntryField({ onOpenEntry }) {
  */
 function ReverseDialog({ open, entryId, onClose, onReverse }) {
   const [entryDatetime, setEntryDatetime] = useState('');
+  // A date-time partly typed: the reversal would take effect at the last whole one, or now
+  const [datetimeIncomplete, setDatetimeIncomplete] = useState(false);
   const [description, setDescription] = useState('');
   const reverse = () => {
     onReverse({ entryDatetime: entryDatetime || null, description: description.trim() || null });
@@ -248,7 +250,7 @@ function ReverseDialog({ open, entryId, onClose, onReverse }) {
           يُرحَّل قيد بنفس السطور مع تبديل المدين والدائن، فيلغي أثر هذا القيد.
         </Typography>
         <TextDateTimeField kind="datetime" label="يسري في" value={entryDatetime} onChange={setEntryDatetime}
-          helperText="فارغ: الآن. لا يسبق تاريخ القيد نفسه" />
+          onIncompleteChange={setDatetimeIncomplete} helperText="فارغ: الآن. لا يسبق تاريخ القيد نفسه" />
         <TextField size="small" label="البيان" value={description} placeholder={`عكس القيد رقم ${entryId}`}
           error={description.length > MAX_DESCRIPTION_LENGTH} onChange={(event) => setDescription(event.target.value)}
           slotProps={{ inputLabel: { shrink: true } }} />
@@ -257,7 +259,7 @@ function ReverseDialog({ open, entryId, onClose, onReverse }) {
     <DialogActions>
       <Button onClick={onClose}>إلغاء</Button>
       <Button variant="contained" color="error" startIcon={<UndoIcon />} onClick={reverse}
-        disabled={description.length > MAX_DESCRIPTION_LENGTH}>عكس القيد</Button>
+        disabled={datetimeIncomplete || description.length > MAX_DESCRIPTION_LENGTH}>عكس القيد</Button>
     </DialogActions>
   </Dialog>;
 }
@@ -361,6 +363,7 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
           labelledBy={`${formId}-datetime`}
           helperText={editable && !header.entryDatetime ? 'فارغ: عند الترحيل' : undefined}
           onChange={(entryDatetime) => doc.editHeader({ entryDatetime })}
+          onIncompleteChange={(incomplete) => doc.setFieldIncomplete('entryDatetime', incomplete)}
           onAccept={(entryDatetime) => doc.changeHeader({ entryDatetime })} onBlur={() => doc.saveHeader()} />
       </Labelled>
       <DescriptionField value={header.description} disabled={!editable}
@@ -397,7 +400,7 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
     <LinesGrid rows={lines} columnDefs={columnDefs} pinnedBottomRowData={total} readOnly={!editable}
       onEdit={(line) => entryRow.fill(entryFromLine(line), debitRef)} emptyText={emptyText} />
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isManualDraft} pending={doc.pending}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isManualDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved}
       nextStep={{ onClick: () => doc.sendToDraft('/post', 'POST'), disabled: !balanced }}
       onDeleteDraft={deleteThisDraft} onNew={newEntry}
       onPrint={entry ? () => openPrintout('journal-entry', entry.id) : undefined}>

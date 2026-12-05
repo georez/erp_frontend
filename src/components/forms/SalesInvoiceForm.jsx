@@ -626,7 +626,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       </Box>
     </SideBySide>}
 
-    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} nextStep={nextStep}
+    <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved} nextStep={nextStep}
       otherSteps={otherSteps} onDeleteDraft={deleteThisDraft} onNew={newInvoice}
       onPrint={invoice ? () => openPrintout('sales-invoice', invoice.id) : undefined}>
       <Total label="التكلفة" value={invoice?.costTotal ?? null} />
