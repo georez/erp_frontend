@@ -13,6 +13,7 @@ import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { fixedFieldValues } from '@/utils/fixedFields';
 import { validateFormField } from '@/utils/formValidation';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 import { useUpdateOpenForms } from '@/utils/useUpdateSearchParams';
 import FormFields from './FormFields';
 
@@ -54,6 +55,7 @@ export default function SchemaCrud({ schemaName, entityId, formTitle, formId }) 
   const updateOpenFormUrl = useUpdateOpenForms(formId);
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
+  const permissions = usePermissions();
   const { mutate: mutateCache } = useSWRConfig();
   const isNew = !entityId;
 
@@ -142,14 +144,19 @@ export default function SchemaCrud({ schemaName, entityId, formTitle, formId }) 
     }
   }, CLICK_DEBOUNCE_MS);
 
-  // A new record can only be saved
-  const actions = isNew
-    ? [{ key: 'save', icon: <SaveIcon />, title: 'حفظ', onClick: save }]
+  // A new record can only be saved; each action only for a user who may take it (the backend would refuse it)
+  const api = `/api/schemacrud/${schemaName}`;
+  const mayCreate = permissions.has(`POST ${api}`);
+  const actions = (isNew
+    ? [{ key: 'save', icon: <SaveIcon />, title: 'حفظ', onClick: save, allowed: mayCreate }]
     : [
-      { key: 'add', icon: <AddIcon />, title: 'جديد', onClick: openNew },
-      { key: 'save', icon: <SaveIcon />, title: 'حفظ', onClick: save },
-      { key: 'delete', icon: <DeleteIcon />, title: 'حذف', onClick: deleteRecord },
-    ];
+      { key: 'add', icon: <AddIcon />, title: 'جديد', onClick: openNew, allowed: mayCreate },
+      { key: 'save', icon: <SaveIcon />, title: 'حفظ', onClick: save, allowed: permissions.has(`PUT ${api}/{entityId}`) },
+      {
+        key: 'delete', icon: <DeleteIcon />, title: 'حذف', onClick: deleteRecord,
+        allowed: permissions.has(`DELETE ${api}/{entityId}`),
+      },
+    ]).filter((action) => action.allowed);
 
   const fieldsReady = metadata && formValues;
 
@@ -168,9 +175,10 @@ export default function SchemaCrud({ schemaName, entityId, formTitle, formId }) 
         tryToSubmit={tryToSubmit}
       />}
     </Stack>
-    <SpeedDial ariaLabel="Page SpeedDial" sx={{ position: 'absolute', bottom: 10, right: 16 }} icon={<SpeedDialIcon />}>
-      {actions.map((action) => <SpeedDialAction key={action.key} icon={action.icon}
-        slotProps={{ tooltip: { title: action.title } }} onClick={action.onClick} />)}
-    </SpeedDial>
+    {actions.length > 0 &&
+      <SpeedDial ariaLabel="Page SpeedDial" sx={{ position: 'absolute', bottom: 10, right: 16 }} icon={<SpeedDialIcon />}>
+        {actions.map((action) => <SpeedDialAction key={action.key} icon={action.icon}
+          slotProps={{ tooltip: { title: action.title } }} onClick={action.onClick} />)}
+      </SpeedDial>}
   </Container>;
 }

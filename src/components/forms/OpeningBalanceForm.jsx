@@ -158,7 +158,7 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
       <DocumentTitle title={openingBalance ? `رصيد افتتاحي رقم ${openingBalance.id}` : 'رصيد افتتاحي جديد'}
         status={documentStatus(openingBalance, { newLabel: 'جديد', postedLabel: 'مُرحَّل' })} />
       <HeaderCombobox id={`${formId}-warehouse`} label="المخزن" basis={190} options={warehouses.options}
-        value={header.warehouseId} disabled={!editable}
+        value={header.warehouseId} disabled={!editable || lines.length > 0}
         onChange={(warehouseId) => doc.changeHeader({ warehouseId })} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />

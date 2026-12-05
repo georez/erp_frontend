@@ -14,6 +14,7 @@ import { errorMessageFromBody } from '@/utils/errorMessages';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { linkTarget } from '@/utils/reportutils';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 import { DocumentWindow } from './document/DocumentLayout';
 import { LinesGrid, textColumn } from './document/LinesGrid';
 import { NUMBER_CELL } from './document/amounts';
@@ -100,6 +101,7 @@ async function sendForJson(send, setErrorMessage) {
  */
 function SheetImport({ sheet }) {
   const { csrfFetch } = useContext(AuthContext);
+  const permissions = usePermissions();
   const { mutate } = useSWRConfig();
   const confirm = useConfirm();
   // The file chosen: its name, and its handle (handle) or the file input's file (file)
@@ -241,14 +243,14 @@ function SheetImport({ sheet }) {
           // The same file chosen again (after fixing it) is a change too
           event.target.value = '';
         }} />
-      <Button variant="contained" color="inherit" disabled={sending != null || chosen == null || imported}
-        onClick={() => send('check')}>
+      {permissions.has(`POST ${API}/{sheet}/check`) && <Button variant="contained" color="inherit"
+        disabled={sending != null || chosen == null || imported} onClick={() => send('check')}>
         {sending === 'check' ? 'جارٍ الفحص…' : 'فحص الملف'}
-      </Button>
-      <Button variant="contained" disabled={sending != null || !checked || result.issueCount > 0 || imported}
-        onClick={importFile}>
+      </Button>}
+      {permissions.has(`POST ${API}/{sheet}/import`) && <Button variant="contained"
+        disabled={sending != null || !checked || result.issueCount > 0 || imported} onClick={importFile}>
         {sending === 'import' ? 'جارٍ الاستيراد…' : 'استيراد'}
-      </Button>
+      </Button>}
     </Stack>
 
     {checked && <ResultAlert result={result} title={sheet.title} />}
@@ -290,6 +292,7 @@ function CreatedDrafts({ created }) {
  */
 function OpeningBalancesPanel() {
   const { csrfFetch } = useContext(AuthContext);
+  const permissions = usePermissions();
   const { data: account, error: loadError, mutate } = useSWR(ACCOUNT_API, fetchJson, { revalidateOnFocus: false });
   const [settleTo, setSettleTo] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -359,7 +362,8 @@ function OpeningBalancesPanel() {
     {balance.signum() !== 0 && pending && <Typography variant="body2" color="text.secondary">
       تُسوّى الأرصدة بعد ترحيل الأرصدة الافتتاحية للمخزون والقيد الافتتاحي: قبلها لا يكون الرصيد هو الفرق.
     </Typography>}
-    {balance.signum() !== 0 && !pending && !settling && <Stack direction="row" spacing={1}
+    {balance.signum() !== 0 && !pending && !settling && permissions.has(`POST ${ACCOUNT_API}/settle`) && <Stack
+      direction="row" spacing={1}
       sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <Typography>سوِّ الرصيد على:</Typography>
       <ToggleButtonGroup size="small" exclusive value={settleTo} onChange={(event, value) => setSettleTo(value)}>

@@ -13,6 +13,7 @@ import { Combobox } from '@/components/ui/ComboBox2';
 import { useToast } from '@/components/ui/Toasts';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
+import { usePermissions } from '@/utils/usePermissions';
 import { COMBOBOX_PROPS, useOptions } from './document/comboboxOptions';
 import { ProductField } from './document/EntryFields';
 import { formatAmount, GAIN_COLOR, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
@@ -102,6 +103,8 @@ function CodesList({ url, ignoredView, showSupplier, search }) {
   const confirm = useConfirm();
   const showError = useToast();
   const openLink = useOpenLink();
+  const permissions = usePermissions();
+  const mayMatch = permissions.has(`PUT ${API}/{id}/product`);
   const products = useOptions('products');
   const { data, error: loadError, isLoading, mutate } = useSWR(url, fetchJson, { revalidateOnFocus: false });
   // Done since the list was loaded: the codes matched here, by id (the backend's SupplierCode.Matched), and those
@@ -360,7 +363,9 @@ function CodesList({ url, ignoredView, showSupplier, search }) {
     if (event?.target?.closest?.('a, input, .ag-selection-checkbox')) {
       return;
     }
-    open(row);
+    if (mayMatch) {
+      open(row);
+    }
   };
 
   const rowStyleOf = ({ data: row }) => {
@@ -386,14 +391,17 @@ function CodesList({ url, ignoredView, showSupplier, search }) {
       </Typography>
       <Box sx={{ flex: 1 }} />
       {progress && <Typography>جارٍ الربط {progress.done + 1} من {progress.total}…</Typography>}
-      {!ignoredView && <Button size="small" variant="outlined" disabled={sending || withSuggestion.length === 0}
+      {!ignoredView && mayMatch && <Button size="small" variant="outlined" disabled={sending || withSuggestion.length === 0}
         onClick={acceptSuggestions}>ربط المحدد بالمقترح ({withSuggestion.length})</Button>}
-      <Button size="small" variant="outlined" color={ignoredView ? 'primary' : 'warning'}
-        disabled={sending || selectedRows.length === 0} onClick={() => setIgnored(!ignoredView)}>
+      {permissions.has(`PUT ${API}/ignored`) && <Button size="small" variant="outlined"
+        color={ignoredView ? 'primary' : 'warning'} disabled={sending || selectedRows.length === 0}
+        onClick={() => setIgnored(!ignoredView)}>
         {ignoredView ? 'إرجاع المحدد' : 'استبعاد المحدد'} ({selectedRows.length})
-      </Button>
-      <Button size="small" variant="outlined" color="error" disabled={sending || selectedRows.length === 0}
-        onClick={deleteSelected}>حذف المحدد ({selectedRows.length})</Button>
+      </Button>}
+      {permissions.has(`POST ${API}/delete`) && <Button size="small" variant="outlined" color="error"
+        disabled={sending || selectedRows.length === 0} onClick={deleteSelected}>
+        حذف المحدد ({selectedRows.length})
+      </Button>}
       <Button size="small" disabled={sending} onClick={reload}>تحديث</Button>
     </Stack>
 
@@ -411,11 +419,11 @@ function CodesList({ url, ignoredView, showSupplier, search }) {
           onModelUpdated={({ api }) => setShownCount(api.getDisplayedRowCount())}
           onSelectionChanged={({ api }) => setSelectedIds(api.getSelectedRows().map((row) => row.id))}
           onRowClicked={handleRowClicked}
-          onCellKeyDown={({ event, data: row }) => event?.key === 'Enter' && open(row)}
+          onCellKeyDown={({ event, data: row }) => mayMatch && event?.key === 'Enter' && open(row)}
           // A row's style follows its own fields (matched, opened): every row is redrawn when they change
           onRowDataUpdated={({ api }) => api.redrawRows()}
           getRowStyle={rowStyleOf}
-          rowStyle={{ cursor: 'pointer' }}
+          rowStyle={mayMatch ? { cursor: 'pointer' } : undefined}
           defaultColDef={{ sortable: true, resizable: true, wrapHeaderText: true, autoHeaderHeight: true }}
           enableRtl
           enableCellTextSelection

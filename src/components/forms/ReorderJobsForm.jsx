@@ -14,6 +14,7 @@ import { PICKER_SLOTS, PickerProvider } from '@/components/ui/DateTimeFields';
 import { toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 
 const API = '/api/reorder';
 const RUN_AT_FORMAT = 'HH:mm';
@@ -64,6 +65,7 @@ const shownDateTime = (value) => (value ? value.replace('T', ' ').slice(0, 19) :
 export default function ReorderJobsForm() {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
+  const permissions = usePermissions();
   const { data: page, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
   // The settings as edited, until saved; none while they're as the backend has them
   const [edited, setEdited] = useState(null);
@@ -128,27 +130,32 @@ export default function ReorderJobsForm() {
       {loadError && <Alert severity="error">{loadError.message}</Alert>}
       {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
       {settings && <SettingsSection settings={settings} edit={edit} changed={edited != null}
+        mayEdit={permissions.has(`PUT ${API}/settings`)}
         saving={sending === 'settings'} onSave={save} onCancel={() => setEdited(null)} />}
-      {page && <JobsSection page={page} sending={sending} onRun={run} />}
+      {page && <JobsSection page={page} sending={sending} onRun={run}
+        mayRunAll={permissions.has(`POST ${API}/jobs/run-all`)}
+        mayRunOne={permissions.has(`POST ${API}/jobs/{job}/run`)} />}
       {page && <RunsSection runs={page.latestRuns} />}
     </Stack>
   </Box>;
 }
 
 /** A number of the settings, typed as text (Arabic digits become ASCII). */
-function NumberSetting({ label, name, settings, edit, helperText, width = 150 }) {
+function NumberSetting({ label, name, settings, edit, disabled, helperText, width = 150 }) {
   return <TextField size="small" label={label} value={settings[name] ?? ''} sx={{ width }} helperText={helperText}
+    disabled={disabled}
     slotProps={{ htmlInput: { dir: 'ltr', inputMode: 'decimal' } }}
     onChange={(event) => edit({ [name]: toAsciiDigits(event.target.value).trim() })} />;
 }
 
-function ChoiceSetting({ label, name, choices, settings, edit }) {
+function ChoiceSetting({ label, name, choices, settings, edit, disabled }) {
   return <FormControl>
     <FormLabel id={`reorder-${name}`}>{label}</FormLabel>
     <RadioGroup row aria-labelledby={`reorder-${name}`} value={settings[name]}
       onChange={(event) => edit({ [name]: event.target.value })}>
       {choices.map(({ value, label: choiceLabel }) =>
-        <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={choiceLabel} />)}
+        <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={choiceLabel}
+          disabled={disabled} />)}
     </RadioGroup>
   </FormControl>;
 }
@@ -162,8 +169,9 @@ function SettingsGroup({ title, children }) {
   </Paper>;
 }
 
-function SettingsSection({ settings, edit, changed, saving, onSave, onCancel }) {
-  const props = { settings, edit };
+/** The settings; only shown, not editable, without mayEdit (PUT /api/reorder/settings). */
+function SettingsSection({ settings, edit, changed, mayEdit, saving, onSave, onCancel }) {
+  const props = { settings, edit, disabled: !mayEdit };
   return <Stack spacing={1.5}>
     <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>الإعدادات</Typography>
     <SettingsGroup title="الحد الأدنى والأقصى">
@@ -192,7 +200,7 @@ function SettingsSection({ settings, edit, changed, saving, onSave, onCancel }) 
     </SettingsGroup>
     <SettingsGroup title="التشغيل الليلي">
       <PickerProvider>
-        <TimePicker label="وقت التشغيل" ampm={false} format={RUN_AT_FORMAT} slots={PICKER_SLOTS}
+        <TimePicker label="وقت التشغيل" disabled={!mayEdit} ampm={false} format={RUN_AT_FORMAT} slots={PICKER_SLOTS}
           value={settings.runAt ? dayjs(`2000-01-01T${settings.runAt}`) : null}
           onChange={(picked) => edit({ runAt: picked?.isValid() ? picked.format(RUN_AT_FORMAT) : null })}
           slotProps={{ textField: { size: 'small', sx: { width: 150 } } }} />
@@ -201,7 +209,7 @@ function SettingsSection({ settings, edit, changed, saving, onSave, onCancel }) 
         <FormLabel>المهام التي تعمل كل ليلة</FormLabel>
         <FormGroup row>
           {Object.entries(JOBS).map(([job, { title }]) => <FormControlLabel key={job} label={title}
-            control={<Checkbox size="small" checked={settings.nightlyJobs.includes(job)}
+            disabled={!mayEdit} control={<Checkbox size="small" checked={settings.nightlyJobs.includes(job)}
               onChange={(event) => edit({
                 nightlyJobs: event.target.checked ? [...settings.nightlyJobs, job]
                   : settings.nightlyJobs.filter((other) => other !== job),
@@ -213,12 +221,12 @@ function SettingsSection({ settings, edit, changed, saving, onSave, onCancel }) 
         يدوياً فقط (بزر التشغيل الآن)، كالحد الأدنى والأقصى إذا استُوردت من النظام القديم.
       </Typography>
     </SettingsGroup>
-    <Stack direction="row" spacing={1}>
+    {mayEdit && <Stack direction="row" spacing={1}>
       <Button variant="contained" disabled={!changed || saving} onClick={onSave}>
         {saving ? 'جارٍ الحفظ…' : 'حفظ الإعدادات'}
       </Button>
       {changed && <Button disabled={saving} onClick={onCancel}>إلغاء التعديل</Button>}
-    </Stack>
+    </Stack>}
   </Stack>;
 }
 
@@ -232,14 +240,14 @@ function RunResult({ run }) {
   </Stack>;
 }
 
-function JobsSection({ page, sending, onRun }) {
+function JobsSection({ page, sending, mayRunAll, mayRunOne, onRun }) {
   const busy = sending != null && sending !== 'settings';
   return <Stack spacing={1}>
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
       <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>المهام</Typography>
-      <Button variant="contained" size="small" disabled={busy} onClick={() => onRun(null)}>
+      {mayRunAll && <Button variant="contained" size="small" disabled={busy} onClick={() => onRun(null)}>
         {sending === 'all' ? 'جارٍ تشغيل كل المهام…' : 'تشغيل كل المهام الآن'}
-      </Button>
+      </Button>}
     </Stack>
     <Table size="small">
       <TableHead>
@@ -265,9 +273,9 @@ function JobsSection({ page, sending, onRun }) {
           </TableCell>
           <TableCell>{lastRun && <RunResult run={lastRun} />}</TableCell>
           <TableCell>
-            <Button size="small" variant="outlined" disabled={busy} onClick={() => onRun(job)}>
+            {mayRunOne && <Button size="small" variant="outlined" disabled={busy} onClick={() => onRun(job)}>
               {sending === job ? 'جارٍ التشغيل…' : 'تشغيل الآن'}
-            </Button>
+            </Button>}
           </TableCell>
         </TableRow>)}
       </TableBody>

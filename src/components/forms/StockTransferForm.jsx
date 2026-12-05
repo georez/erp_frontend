@@ -6,6 +6,7 @@ import { Big } from 'bigdecimal.js';
 import useSWR from 'swr';
 import { useMemo, useRef } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
+import { usePermissions } from '@/utils/usePermissions';
 import { formatAmount, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
@@ -183,6 +184,7 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
     idParam: 'transferId', emptyHeader: EMPTY_HEADER, headerFrom, headerBody,
   });
   const { document: transfer, header, editable, isDraft, isPosted } = doc;
+  const permissions = usePermissions();
   const lineRow = useEntryRow(EMPTY_LINE);
   const batchRow = useEntryRow(EMPTY_BATCH);
 
@@ -435,8 +437,8 @@ export default function StockTransferForm({ formId, formTitle, transferId }) {
         <SerialsSection rows={serialRows} editable={isDraft && batchesPhase}
           onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
           onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')}
-          actions={<Button size="small" variant="outlined" sx={{ py: 0.25 }}
-            onClick={() => doc.sendToDraft('/automatic-serials', 'POST')}>
+          actions={permissions.has(`POST ${doc.api}/{id}/automatic-serials`) && <Button size="small" variant="outlined"
+            sx={{ py: 0.25 }} onClick={() => doc.sendToDraft('/automatic-serials', 'POST')}>
             تعبئة السيريالات تلقائياً
           </Button>} />
       </Box>

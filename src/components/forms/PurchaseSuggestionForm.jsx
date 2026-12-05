@@ -13,6 +13,7 @@ import { Combobox } from '@/components/ui/ComboBox2';
 import { toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
 import { COMBOBOX_PROPS, useOptions } from './document/comboboxOptions';
 
@@ -46,6 +47,7 @@ const invoiceUrl = (id) => `/dashboard/purchase-invoice?formTitle=${encodeURICom
  */
 export default function PurchaseSuggestionForm() {
   const { csrfFetch } = useContext(AuthContext);
+  const permissions = usePermissions();
   const { data: faxes, error: faxesError } = useSWR(`${API}/faxes?days=${FAX_DAYS}`, fetchJson,
     { revalidateOnFocus: false });
   const warehouses = useOptions('warehouses');
@@ -126,7 +128,7 @@ export default function PurchaseSuggestionForm() {
 
       {suggestion && <SuggestionResult key={JSON.stringify([suggestion.faxIds, suggestion.warehouseId])}
         suggestion={suggestion} warehouses={warehouses.options} sending={sending} drafts={drafts}
-        onCreateDrafts={createDrafts} />}
+        onCreateDrafts={permissions.has(`POST ${API}/drafts`) ? createDrafts : undefined} />}
     </Stack>
   </Box>;
 }
@@ -203,7 +205,7 @@ const signed = (value) => (value == null ? '' : `${value.startsWith('-') ? '' : 
 
 /**
  * The suggestion by supplier: each line kept (ticked) with the quantity to buy, which may be changed; then the drafts.
- * A line starts ticked when there's something to buy.
+ * A line starts ticked when there's something to buy. Without onCreateDrafts (no permission to) it's only shown.
  */
 function SuggestionResult({ suggestion, warehouses, sending, drafts, onCreateDrafts }) {
   const openLink = useOpenLink();
@@ -245,7 +247,7 @@ function SuggestionResult({ suggestion, warehouses, sending, drafts, onCreateDra
       </Paper>;
     })}
 
-    {lines.length > 0 && <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+    {lines.length > 0 && onCreateDrafts && <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
       {suggestion.warehouseId == null && <Box sx={{ width: 280 }}>
         <Combobox {...COMBOBOX_PROPS} aria-label="المخزن المستلم" placeholder="المخزن الذي تدخله البضاعة…"
           options={warehouses} value={receivingWarehouse} onChange={setReceivingWarehouse} />

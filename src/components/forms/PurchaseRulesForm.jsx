@@ -12,6 +12,7 @@ import { toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { RULE_COLORS } from '@/utils/purchaseDecisions';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 
 const API = '/api/purchase-rules';
 const LEVELS = { MIN: 'الحد الأدنى', MAX: 'الحد الأقصى' };
@@ -62,6 +63,10 @@ function Swatch({ color, size = 20 }) {
 export default function PurchaseRulesForm() {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
+  const permissions = usePermissions();
+  const mayAdd = permissions.has(`POST ${API}`);
+  const mayChange = permissions.has(`PUT ${API}/{id}`);
+  const mayDelete = permissions.has(`DELETE ${API}/{id}`);
   // The rules, and what they don't cover yet (the backend's PurchaseRulesView)
   const { data, error: loadError, mutate } = useSWR(API, fetchJson, { revalidateOnFocus: false });
   const rules = data?.rules;
@@ -135,9 +140,10 @@ export default function PurchaseRulesForm() {
             setEditing(null);
             setErrorMessage(null);
           }} />
-        : <Box><Button variant="contained" onClick={() => edit(EMPTY_RULE)}>إضافة قاعدة</Button></Box>}
+        : mayAdd && <Box><Button variant="contained" onClick={() => edit(EMPTY_RULE)}>إضافة قاعدة</Button></Box>}
 
-      {data && <Coverage gaps={data.gaps} onAdd={(gap) => edit({ ...EMPTY_RULE, ...gap, id: null })} />}
+      {data && <Coverage gaps={data.gaps}
+        onAdd={mayAdd ? (gap) => edit({ ...EMPTY_RULE, ...gap, id: null }) : undefined} />}
 
       {rules && (rules.length === 0
         ? <Typography color="text.secondary">لا توجد قواعد بعد: لن يُقترح شراء أي صنف.</Typography>
@@ -162,8 +168,9 @@ export default function PurchaseRulesForm() {
               <TableCell><LtrNumber value={rule.factor} /> × {LEVELS[rule.level]}</TableCell>
               <TableCell><Swatch color={rule.color} /></TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                <Button size="small" disabled={sending} onClick={() => edit(rule)}>تعديل</Button>
-                <Button size="small" color="error" disabled={sending} onClick={() => remove(rule)}>حذف</Button>
+                {mayChange && <Button size="small" disabled={sending} onClick={() => edit(rule)}>تعديل</Button>}
+                {mayDelete && <Button size="small" color="error" disabled={sending}
+                  onClick={() => remove(rule)}>حذف</Button>}
               </TableCell>
             </TableRow>)}
           </TableBody>
@@ -196,13 +203,13 @@ function Coverage({ gaps, onAdd }) {
   }
   return <Alert severity="warning">
     <Typography variant="body2" sx={{ mb: 1 }}>
-      حالات بلا قاعدة ({gaps.length}): لا يُحسب اقتراح الشراء حتى تُغطى كلها. اضغط على حالة لإضافة قاعدة لها.
+      حالات بلا قاعدة ({gaps.length}): لا يُحسب اقتراح الشراء حتى تُغطى كلها.{onAdd && ' اضغط على حالة لإضافة قاعدة لها.'}
     </Typography>
     {cases.map(({ name, gaps: caseGaps }) => <Stack key={name} direction="row" spacing={1} useFlexGap
       sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.5 }}>
       <Typography variant="body2" sx={{ fontWeight: 'bold', minWidth: 140 }}>{name}:</Typography>
       {caseGaps.map((gap) => <Button key={`${gap.neverBought}/${gap.differenceFrom}/${gap.differenceTo}`}
-        size="small" variant="outlined" color="warning" onClick={() => onAdd(gap)}>
+        size="small" variant="outlined" color="warning" disabled={!onAdd} onClick={() => onAdd(gap)}>
         <RangeText rule={gap} />
       </Button>)}
     </Stack>)}

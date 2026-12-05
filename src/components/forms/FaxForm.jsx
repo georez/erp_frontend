@@ -11,6 +11,7 @@ import { Combobox } from '@/components/ui/ComboBox2';
 import { errorMessageFromBody } from '@/utils/errorMessages';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 import { useUpdateOpenForms } from '@/utils/useUpdateSearchParams';
 import { COMBOBOX_PROPS, useOptions } from './document/comboboxOptions';
 import { DocumentWindow } from './document/DocumentLayout';
@@ -176,6 +177,8 @@ function FaxImport({ onImported }) {
 function FaxPage({ faxId, repeatedCodes, onNewFax }) {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
+  const permissions = usePermissions();
+  const mayMatch = permissions.has(`PUT ${API}/{id}/lines/{lineId}/product`);
   const url = `${API}/${faxId}`;
   const { data: fax, error: loadError, mutate } = useSWR(url, fetchJson, { revalidateOnFocus: false });
   const products = useOptions('products');
@@ -264,14 +267,16 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
           استورده {fax.importedBy} في <bdi dir="ltr">{shownDateTime(fax.importedAt)}</bdi>
         </Typography>
         <Box sx={{ flex: 1 }} />
-        <Button size="small" variant="outlined" disabled={sending} onClick={onNewFax}>استيراد فاكس آخر</Button>
-        <Button size="small" color="error" disabled={sending} onClick={deleteFax}>حذف الفاكس</Button>
+        {permissions.has(`POST ${API}`) && <Button size="small" variant="outlined" disabled={sending}
+          onClick={onNewFax}>استيراد فاكس آخر</Button>}
+        {permissions.has(`DELETE ${API}/{id}`) && <Button size="small" color="error" disabled={sending}
+          onClick={deleteFax}>حذف الفاكس</Button>}
       </Stack>
 
       {repeatedCodes.length > 0 && <Alert severity="warning">
         أكواد مكررة في الملف، أُخذ من كل منها الصف ذو الخصم الأعلى: <bdi>{repeatedCodes.join('، ')}</bdi>
       </Alert>}
-      {unmatchedCount > 0 && <Alert severity="info">
+      {unmatchedCount > 0 && mayMatch && <Alert severity="info">
         {unmatchedCount} كود غير مربوط بأصنافنا: اضغط على سطره لربطه، أو اتركه لوقت لاحق؛ يبقى محفوظاً ويُربط من هنا أو
         من صفحة «ربط أكواد الموردين» (مع اقتراح الصنف)، فيُربط في كل الفاكسات.
       </Alert>}
@@ -292,7 +297,7 @@ function FaxPage({ faxId, repeatedCodes, onNewFax }) {
       {selected && <MatchPanel line={selected} products={products.options} productId={productId}
         onProductChange={setProductId} sending={sending} onMatch={match} onClose={() => select(null)} />}
 
-      <LinesGrid rows={shownLines} columnDefs={COLUMNS} onEdit={select} rowStyleOf={rowStyleOf}
+      <LinesGrid rows={shownLines} columnDefs={COLUMNS} readOnly={!mayMatch} onEdit={select} rowStyleOf={rowStyleOf}
         emptyText="لا توجد أصناف بهذا الاختيار" />
     </>}
   </DocumentWindow>;

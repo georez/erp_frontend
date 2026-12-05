@@ -305,7 +305,8 @@ ${missingSerials}`,
       <DocumentTitle title={adjustment ? `تسوية رقم ${adjustment.id}` : 'تسوية جديدة'}
         status={documentStatus(adjustment, { newLabel: 'جديدة', postedLabel: 'مُرحَّلة' })} />
       <HeaderCombobox id={`${formId}-warehouse`} label="المخزن" basis={190} options={warehouses.options}
-        value={header.warehouseId} disabled={!editable} onChange={(warehouseId) => doc.changeHeader({ warehouseId })} />
+        value={header.warehouseId} disabled={!editable || lines.length > 0}
+        onChange={(warehouseId) => doc.changeHeader({ warehouseId })} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
       <FormControlLabel label="التشغيلات غير المُدخلة عجز" sx={{ flexShrink: 0, mx: 0 }} disabled={!editable}

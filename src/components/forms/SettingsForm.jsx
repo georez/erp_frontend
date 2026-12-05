@@ -9,6 +9,7 @@ import { AuthContext } from '@/components/AuthProvider';
 import { errorMessageFromBody } from '@/utils/errorMessages';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
@@ -36,10 +37,15 @@ const SCANNER_GROUP_SEPARATOR = 'scannerGroupSeparator';
 
 /**
  * The tenant's settings (/api/settings). A choice is saved as soon as it's made, a text when the cursor leaves it, and
- * the logo when its file is chosen; the form then shows the settings as the backend has them.
+ * the logo when its file is chosen; the form then shows the settings as the backend has them. What the user may not
+ * change (usePermissions) is shown, not editable.
  */
 export default function SettingsForm() {
   const { csrfFetch } = useContext(AuthContext);
+  const permissions = usePermissions();
+  const mayEdit = permissions.has(`PUT ${SETTINGS_URL}`);
+  const mayChangeLogo = permissions.has(`PUT ${LOGO_URL}`);
+  const mayRemoveLogo = permissions.has(`DELETE ${LOGO_URL}`);
   const { data: settings, error: loadError, mutate } = useSWR(SETTINGS_URL, fetchJson,
     { revalidateOnFocus: false });
   const [errorMessage, setErrorMessage] = useState(null);
@@ -119,7 +125,7 @@ export default function SettingsForm() {
     {loadError && <Alert severity="error">{loadError.message}</Alert>}
     {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
     {settings && <Stack spacing={3} sx={{ p: 1 }}>
-      <FormControl disabled={saving}>
+      <FormControl disabled={saving || !mayEdit}>
         <FormLabel id="sales-batch-order">ترتيب سحب التشغيلات في المبيعات</FormLabel>
         <RadioGroup aria-labelledby="sales-batch-order" value={settings.salesBatchOrder}
           onChange={(event) => save({ salesBatchOrder: event.target.value })}>
@@ -130,7 +136,7 @@ export default function SettingsForm() {
 
       <Stack spacing={1.5} component="fieldset" sx={{ border: 0, m: 0, p: 0 }}>
         <FormLabel component="legend" sx={{ mb: 1.5 }}>ماسح DataMatrix</FormLabel>
-        <TextField label="فاصل المجموعات في ماسح DataMatrix" size="small" disabled={saving}
+        <TextField label="فاصل المجموعات في ماسح DataMatrix" size="small" disabled={saving || !mayEdit}
           value={edits[SCANNER_GROUP_SEPARATOR] ?? settings[SCANNER_GROUP_SEPARATOR] ?? ''}
           onChange={(event) => setEdits((current) => ({ ...current, [SCANNER_GROUP_SEPARATOR]: event.target.value }))}
           onBlur={() => saveText(SCANNER_GROUP_SEPARATOR)}
@@ -143,7 +149,7 @@ export default function SettingsForm() {
         <FormLabel component="legend" sx={{ mb: 1.5 }}>بيانات الشركة في المطبوعات</FormLabel>
         {COMPANY_FIELDS.map(({ name, label, maxLength, multiline, dir }) =>
           <TextField key={name} label={label} size="small" multiline={multiline} minRows={multiline ? 2 : undefined}
-            value={edits[name] ?? settings[name] ?? ''}
+            disabled={!mayEdit} value={edits[name] ?? settings[name] ?? ''}
             onChange={(event) => setEdits((current) => ({ ...current, [name]: event.target.value }))}
             onBlur={() => saveText(name)}
             slotProps={{ htmlInput: { maxLength, dir } }} />)}
@@ -159,10 +165,11 @@ export default function SettingsForm() {
                 style={{ maxWidth: '100%', maxHeight: '100%' }} />
               : 'لا يوجد شعار'}
           </Box>
-          <Button variant="outlined" size="small" disabled={saving} onClick={() => logoInput.current?.click()}>
-            {settings.hasLogo ? 'تغيير الشعار' : 'اختيار شعار'}
-          </Button>
-          {settings.hasLogo &&
+          {mayChangeLogo &&
+            <Button variant="outlined" size="small" disabled={saving} onClick={() => logoInput.current?.click()}>
+              {settings.hasLogo ? 'تغيير الشعار' : 'اختيار شعار'}
+            </Button>}
+          {settings.hasLogo && mayRemoveLogo &&
             <Button color="error" size="small" disabled={saving} onClick={removeLogo}>حذف الشعار</Button>}
           <input ref={logoInput} type="file" accept="image/png,image/jpeg" hidden
             onChange={(event) => {

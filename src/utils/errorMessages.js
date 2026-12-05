@@ -181,10 +181,12 @@ export const ERROR_MESSAGES = Object.freeze({
   COUNTED_QUANTITY_INVALID: 'الكمية الفعلية غير صحيحة (عدد صحيح من الوحدات، صفر أو أكثر)',
   STOCK_DISCOUNT_REQUIRED: 'الكمية الفعلية من "{productName}" صارت أكبر من الرصيد: أدخل نسبة الخصم في سطره',
   STOCK_ADJUSTMENT_NO_DIFFERENCE: 'كل الكميات الفعلية تساوي الرصيد، فلا يوجد ما يُرحَّل',
+  STOCK_ADJUSTMENT_HAS_LINES: 'لا يمكن تغيير المخزن بعد إدخال أصناف التسوية رقم {adjustmentId}؛ احذف الأصناف أولاً',
 
   // --- opening balances ---
   OPENING_BALANCE_NOT_FOUND: 'الرصيد الافتتاحي رقم {openingBalanceId} غير موجود',
   OPENING_BALANCE_POSTED: 'الرصيد الافتتاحي رقم {openingBalanceId} مُرحَّل ولا يمكن تعديله؛ صحّحه بتسوية مخزون',
+  OPENING_BALANCE_HAS_LINES: 'لا يمكن تغيير المخزن بعد إدخال أصناف الرصيد الافتتاحي رقم {openingBalanceId}؛ احذف الأصناف أولاً',
   OPENING_BALANCE_PRODUCT_HAS_MOVED:
     'للصنف "{productName}" حركات في "{warehouseName}" بالفعل، فلا يُدخَل له رصيد افتتاحي فيه؛ صحّح رصيده بتسوية مخزون',
   OPENING_BALANCE_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في الرصيد الافتتاحي',

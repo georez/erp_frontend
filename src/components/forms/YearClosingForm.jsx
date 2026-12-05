@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { formatStatementAmount, toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
+import { usePermissions } from '@/utils/usePermissions';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
 
 const CLOSINGS_URL = '/api/year-closings';
@@ -33,6 +34,7 @@ export default function YearClosingForm({ year: linkedYear }) {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
   const openLink = useOpenLink();
+  const permissions = usePermissions();
   const { data: closings, error: loadError, mutate } = useSWR(CLOSINGS_URL, fetchJson, { revalidateOnFocus: false });
   const [errorMessage, setErrorMessage] = useState(null);
   const [sending, setSending] = useState(false);
@@ -135,7 +137,7 @@ export default function YearClosingForm({ year: linkedYear }) {
       </Stack>
 
       {preview && previewYear === preview.year && <YearPreview preview={preview} sending={sending}
-        onClose={closeYear} />}
+        mayClose={permissions.has(`POST ${CLOSINGS_URL}/{year}`)} onClose={closeYear} />}
 
       <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>السنوات المقفلة</Typography>
       {closedYears.length === 0
@@ -163,8 +165,8 @@ export default function YearClosingForm({ year: linkedYear }) {
               <TableCell><bdi dir="ltr">{shownDateTime(closed.closedAt)}</bdi></TableCell>
               <TableCell>
                 {/* Only the latest closed year reopens */}
-                {index === 0 && <Button size="small" color="error" disabled={sending}
-                  onClick={() => reopenYear(closed.year)}>إعادة فتح</Button>}
+                {index === 0 && permissions.has(`POST ${CLOSINGS_URL}/{year}/reopen`) && <Button size="small"
+                  color="error" disabled={sending} onClick={() => reopenYear(closed.year)}>إعادة فتح</Button>}
               </TableCell>
             </TableRow>)}
           </TableBody>
@@ -174,13 +176,13 @@ export default function YearClosingForm({ year: linkedYear }) {
 }
 
 /** What closing the year would do: each account's amount as the income statement shows it, the net, the drawings. */
-function YearPreview({ preview, sending, onClose }) {
+function YearPreview({ preview, sending, mayClose, onClose }) {
   const hasDrawings = Number(preview.drawings) !== 0;
   const isLoss = Number(preview.netProfit) < 0;
   return <Stack spacing={1}>
     <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>معاينة إقفال سنة {preview.year}</Typography>
     {preview.datedDrafts > 0 && <Alert severity="warning">
-      توجد {preview.datedDrafts} مسودة قيد مؤرخة في هذه السنة: بعد الإقفال لا يمكن ترحيلها إلا بعد تغيير تاريخها.
+      توجد {preview.datedDrafts} مسودة مؤرخة في هذه السنة (قيود يومية أو سندات صرف أو قبض): بعد الإقفال لا يمكن ترحيلها إلا بعد تغيير تاريخها.
     </Alert>}
     {preview.lines.length === 0 && !hasDrawings
       ? <Typography color="text.secondary">
@@ -214,10 +216,10 @@ function YearPreview({ preview, sending, onClose }) {
           </TableRow>}
         </TableBody>
       </Table>}
-    <Box>
+    {mayClose && <Box>
       <Button variant="contained" color="warning" disabled={sending} onClick={onClose}>
         إقفال سنة {preview.year}
       </Button>
-    </Box>
+    </Box>}
   </Stack>;
 }
