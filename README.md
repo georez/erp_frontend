@@ -55,8 +55,8 @@ the `/api` rewrite (`next.config.mjs`), `src/proxy.js` and the report route, all
 ### Client IP (behind Apache)
 
 Apache adds the client's IP in `X-Forwarded-For`. Requests through the `/api` rewrite pass it on unchanged, and
-the requests the Next.js server makes itself (`src/proxy.js`, the report route) copy it with
-`forwardedForHeader`, so the backend sees the client's IP on every request. The backend only believes the
+the requests the Next.js server makes itself (`src/proxy.js`, the report route) copy it, with the browser's
+`User-Agent`, using `browserHeaders`, so the backend sees the client's IP on every request. The backend only believes the
 header from the Next.js server's address (`server.tomcat.remoteip.internal-proxies`, see `backend/README.md`), so
 the Next.js server must only be reachable through Apache: anyone who can reach it directly can send their own
 `X-Forwarded-For`.

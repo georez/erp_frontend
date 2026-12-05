@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { CSRF_HEADER_NAME, CSRF_REJECTED_HEADER, CSRF_SECRET_COOKIE_NAME } from "@/constants";
 import { createCsrfSecret, csrfSecretCookieOptions, isValidCsrfToken, needsCsrfToken } from "./utils/csrfTokens";
-import { BACKEND_URL, forwardedForHeader } from "./utils/backend";
+import { BACKEND_URL, browserHeaders } from "./utils/backend";
 import { loginUrlWithoutCredentials } from "./utils/loginRedirect";
 import { expiresWithinAMinute } from "./utils/tokenExpiry";
 
@@ -41,38 +41,56 @@ function removeCredentialsFromLoginUrl(request) {
   }
 }
 
-async function verifyAccessTokenWithAuthServer(request, accessToken) {
-  const response = await fetch(`${BACKEND_URL}/api/login/verify`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...forwardedForHeader(request.headers),
-    },
-    body: JSON.stringify({ accessToken })
-  });
-
-  return response.ok;
+/**
+ * A request to the backend's login endpoints: its answer, or null when the backend couldn't give one (not reachable,
+ * restarting, or too busy: 5xx, e.g. 503 SERVER_BUSY). That isn't a refused session, so nobody is sent to the login
+ * page for it.
+ */
+async function askAuthServer(request, path, body) {
+  try {
+    const response = await fetch(`${BACKEND_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...browserHeaders(request.headers),
+      },
+      body: JSON.stringify(body)
+    });
+    return response.status >= 500 ? null : response;
+  } catch (error) {
+    console.warn(`${path}: the backend couldn't be reached`, error);
+    return null;
+  }
 }
 
+/** Whether the backend accepts the access token: 'valid', 'invalid', or 'unanswered' (askAuthServer). */
+async function verifyAccessTokenWithAuthServer(request, accessToken) {
+  const response = await askAuthServer(request, '/api/login/verify', { accessToken });
+  if (!response) {
+    return 'unanswered';
+  }
+  return response.ok ? 'valid' : 'invalid';
+}
+
+/**
+ * The renewed tokens, { accessToken, refreshToken }; 'refused' when the session can't be renewed, 'unanswered' when
+ * the backend couldn't say (askAuthServer).
+ */
 async function refreshAccessTokenWithAuthServer(request) {
   const refreshToken = request.cookies.get('refresh_token')?.value;
   // Nothing to refresh with: not worth a request
   if (!refreshToken) {
-    return undefined;
+    return 'refused';
   }
-  const response = await fetch(`${BACKEND_URL}/api/login/refresh`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...forwardedForHeader(request.headers),
-    },
-    body: JSON.stringify({ refreshToken })
-  });
-
-  if (response.ok) {
-    const data = await response.json();
-    return { accessToken: data.accessToken, refreshToken: data.refreshToken };
+  const response = await askAuthServer(request, '/api/login/refresh', { refreshToken });
+  if (!response) {
+    return 'unanswered';
   }
+  if (!response.ok) {
+    return 'refused';
+  }
+  const data = await response.json();
+  return { accessToken: data.accessToken, refreshToken: data.refreshToken };
 }
 
 async function verifyAccessToken(request) {
@@ -82,23 +100,28 @@ async function verifyAccessToken(request) {
   if (pathname === '/dashboard' || pathname.startsWith('/dashboard/') || pathname.startsWith('/print/')) {
     const accessToken = request.cookies.get('access_token')?.value;
     // No cookie: nothing for the backend to verify
-    const isAccessTokenValid = !!accessToken && await verifyAccessTokenWithAuthServer(request, accessToken);
+    const verified = accessToken ? await verifyAccessTokenWithAuthServer(request, accessToken) : 'invalid';
+    // The backend couldn't say: the page loads, and its own check tries again (AuthProvider), keeping the user's open
+    // windows; the backend still refuses its data requests without a good token
+    if (verified === 'unanswered') {
+      return undefined;
+    }
 
     // Renewed when it runs out within a minute too: the page's requests would fail with 401 before the page's own
     // check renews it (a minute after loading, and never on a printout)
-    if (!isAccessTokenValid || expiresWithinAMinute(accessToken)) {
-      const refreshedTokens = await refreshAccessTokenWithAuthServer(request);
-      if (refreshedTokens) {
+    if (verified === 'invalid' || expiresWithinAMinute(accessToken)) {
+      const refreshed = await refreshAccessTokenWithAuthServer(request);
+      if (refreshed !== 'refused' && refreshed !== 'unanswered') {
         const response = NextResponse.next();
-        response.cookies.set('access_token', refreshedTokens.accessToken,
+        response.cookies.set('access_token', refreshed.accessToken,
           { httpOnly: true, secure: COOKIE_SECURE, path: '/', maxAge: 24 * 60 * 60, sameSite: 'strict' }
         );
-        response.cookies.set('refresh_token', refreshedTokens.refreshToken,
+        response.cookies.set('refresh_token', refreshed.refreshToken,
           { httpOnly: true, secure: COOKIE_SECURE, path: '/', maxAge: 24 * 60 * 60, sameSite: 'strict' });
         return response;
       }
-      // Not renewed, but still good for now: the page's own check takes over
-      if (isAccessTokenValid) {
+      // Not renewed, but still good for now, or the backend couldn't say: the page's own check takes over
+      if (verified === 'valid' || refreshed === 'unanswered') {
         return undefined;
       }
 

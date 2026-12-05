@@ -15,6 +15,7 @@ import {
   validateReportParams,
   validateReportQuery,
   withAsciiDigits,
+  withLiteralLikeValues,
 } from './reportutils.js';
 
 // Shaped like the backend's report columns (the columns of GET /api/report/{name}/metadata)
@@ -130,6 +131,17 @@ test('the problem message lists every problem (shown by the route and the report
   ));
   assert.equal(formatQueryProblems(problems),
     'استعلام التقرير غير صحيح: قيمة غير صحيحة للحقل created_at، قيمة غير صحيحة للحقل id');
+});
+
+test("a LIKE rule's %, _ and backslash are looked for as typed, in nested groups too; other rules stay as typed", () => {
+  const typed = query(
+    { field: 'name', operator: 'contains', value: '50%_a\\b' },
+    { field: 'name', operator: '=', value: '50%' },
+    { combinator: 'or', rules: [{ field: 'name', operator: 'doesNotBeginWith', value: 'x_' }] },
+  );
+  const { sql, params } = formatQuery(withLiteralLikeValues(typed), { format: 'parameterized_named', fields });
+  assert.equal(sql, '(name like :name_1 and name = :name_2 and (name not like :name_3))');
+  assert.deepEqual(params, { name_1: '%50\\%\\_a\\\\b%', name_2: '50%', name_3: 'x\\_%' });
 });
 
 test('a valid between query generates SQL with both values', () => {

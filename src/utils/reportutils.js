@@ -179,6 +179,32 @@ export function withAsciiDigits(query, fields) {
   return convert(query);
 }
 
+// The operators react-querybuilder turns into LIKE, wrapping the value in % as needed
+const LIKE_OPERATORS = new Set(['contains', 'beginsWith', 'endsWith', 'doesNotContain', 'doesNotBeginWith',
+  'doesNotEndWith']);
+
+/**
+ * The query with the text its LIKE rules look for taken as typed: a % or _ in "contains 50%" is that character, not
+ * "any text" or "any one character". PostgreSQL's LIKE escapes with a backslash, so a typed backslash is escaped too.
+ * For the report route, after validateReportQuery and before formatQuery.
+ *
+ * @param {object} query  a react-querybuilder query that passed validateReportQuery
+ */
+export function withLiteralLikeValues(query) {
+  const escape = (group) => ({
+    ...group,
+    rules: group.rules.map((rule) => {
+      if (rule.rules) {
+        return escape(rule);
+      }
+      return LIKE_OPERATORS.has(rule.operator) && typeof rule.value === 'string'
+        ? { ...rule, value: rule.value.replace(/[\\%_]/g, '\\$&') }
+        : rule;
+    }),
+  });
+  return escape(query);
+}
+
 const COMBINATORS = new Set(['and', 'or']);
 
 /**

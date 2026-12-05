@@ -1,17 +1,19 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forwardedForHeader } from './backend.js';
+import { browserHeaders } from './backend.js';
 
-test("the browser's X-Forwarded-For is passed on to the backend", () => {
+test("the browser's X-Forwarded-For and User-Agent are passed on to the backend", () => {
   // As Apache sends it: whatever the client claimed, then the address Apache saw
-  const headers = new Headers({ 'x-forwarded-for': '198.51.100.1, 203.0.113.7' });
-  assert.deepEqual(forwardedForHeader(headers), { 'X-Forwarded-For': '198.51.100.1, 203.0.113.7' });
+  const headers = new Headers({ 'x-forwarded-for': '198.51.100.1, 203.0.113.7', 'user-agent': 'Mozilla/5.0 Chrome' });
+  assert.deepEqual(browserHeaders(headers),
+    { 'X-Forwarded-For': '198.51.100.1, 203.0.113.7', 'User-Agent': 'Mozilla/5.0 Chrome' });
 });
 
-test('nothing is added when the browser request has no X-Forwarded-For', () => {
-  assert.deepEqual(forwardedForHeader(new Headers()), {});
-  assert.deepEqual(forwardedForHeader(new Headers({ 'x-forwarded-for': '' })), {});
+test("nothing is added for what the browser's request hasn't", () => {
+  assert.deepEqual(browserHeaders(new Headers()), {});
+  assert.deepEqual(browserHeaders(new Headers({ 'x-forwarded-for': '', 'user-agent': '' })), {});
+  assert.deepEqual(browserHeaders(new Headers({ 'user-agent': 'curl/8' })), { 'User-Agent': 'curl/8' });
 });
 
 test('the backend address defaults to the local backend and can be set with BACKEND_URL', async () => {

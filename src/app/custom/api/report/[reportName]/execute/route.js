@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
-import { formatQueryProblems, transformFields, validateReportQuery } from "@/utils/reportutils";
+import { formatQueryProblems, transformFields, validateReportQuery, withLiteralLikeValues } from "@/utils/reportutils";
 import { cookies } from "next/headers";
-import { BACKEND_URL, forwardedForHeader } from "@/utils/backend";
+import { BACKEND_URL, browserHeaders } from "@/utils/backend";
+import { backendLongPost } from "@/utils/backendLongPost";
 import { errorMessageFromBody } from "@/utils/errorMessages";
 import { formatQuery } from "react-querybuilder";
 
@@ -12,7 +13,16 @@ export async function POST(request, { params }) {
   // params 1). reportParams are only ever bound as values, so the backend checks them, not this route.
   // sort: the order the user chose, [{ column, direction }]; the backend only lets the report's output column names
   // into its SQL, so it checks the sort too.
-  const { query, reportParams = {}, sort = [] } = await request.json();
+  let requestBody;
+  try {
+    requestBody = await request.json();
+  } catch {
+    return Response.json({ success: false, message: 'طلب التقرير غير صحيح' }, { status: 400 });
+  }
+  if (requestBody === null || typeof requestBody !== 'object') {
+    return Response.json({ success: false, message: 'طلب التقرير غير صحيح' }, { status: 400 });
+  }
+  const { query, reportParams = {}, sort = [] } = requestBody;
   if (reportParams === null || typeof reportParams !== 'object' || Array.isArray(reportParams)) {
     return Response.json({ success: false, message: 'معايير التقرير غير صحيحة' }, { status: 400 });
   }
@@ -26,16 +36,21 @@ export async function POST(request, { params }) {
     .map(({ name, value }) => `${name}=${value}`)
     .join('; ');
 
-  const metadataResponse = await fetch(
-    `${BACKEND_URL}/api/report/${encodeURIComponent(reportName)}/metadata`,
-    {
-      headers: {
-        Cookie: cookieHeader,
-        ...forwardedForHeader(request.headers),
-      },
-      cache: 'no-store'
-    }
-  );
+  let metadataResponse;
+  try {
+    metadataResponse = await fetch(
+      `${BACKEND_URL}/api/report/${encodeURIComponent(reportName)}/metadata`,
+      {
+        headers: {
+          Cookie: cookieHeader,
+          ...browserHeaders(request.headers),
+        },
+        cache: 'no-store'
+      }
+    );
+  } catch (error) {
+    return backendUnreachable(error);
+  }
 
   if (!metadataResponse.ok) {
     return backendError(metadataResponse);
@@ -57,7 +72,9 @@ export async function POST(request, { params }) {
     }, { status: 400 });
   }
 
-  const {sql, params: sqlParams} = formatQuery(query, { format: 'parameterized_named', fields: transformedFields });
+  // A %, _ or backslash typed into "contains" and the like is looked for as typed, not as a LIKE wildcard
+  const {sql, params: sqlParams} = formatQuery(withLiteralLikeValues(query),
+    { format: 'parameterized_named', fields: transformedFields });
 
   // Sign the exact body so the backend only runs SQL produced by this route
   const signingSecret = process.env.REPORT_SIGNING_SECRET;
@@ -69,20 +86,22 @@ export async function POST(request, { params }) {
     .update(`${reportName}\n${body}`)
     .digest('hex');
 
-  const response = await fetch(
-    `${BACKEND_URL}/internal/report/${encodeURIComponent(reportName)}/execute`,
-    {
-      method: 'POST',
-      headers: {
+  // A report returns every row and may take minutes: waited for as long as Apache waits (backendLongPost)
+  let response;
+  try {
+    response = await backendLongPost(
+      `${BACKEND_URL}/internal/report/${encodeURIComponent(reportName)}/execute`,
+      {
         'Content-Type': 'application/json',
         'X-Report-Signature': signature,
         Cookie: cookieHeader,
-        ...forwardedForHeader(request.headers),
+        ...browserHeaders(request.headers),
       },
-      cache: 'no-store',
       body
-    }
-  );
+    );
+  } catch (error) {
+    return backendUnreachable(error);
+  }
 
   if (!response.ok) {
     return backendError(response);
@@ -91,6 +110,12 @@ export async function POST(request, { params }) {
   const reportBody = await response.json();
 
   return Response.json(reportBody);
+}
+
+// The backend couldn't be reached, or didn't answer in time: 502, with a message Report.jsx shows
+function backendUnreachable(error) {
+  console.warn('Report: the backend did not answer', error);
+  return Response.json({ success: false, message: 'تعذّر الوصول إلى الخادم، حاول مرة أخرى' }, { status: 502 });
 }
 
 // Passes the backend's status through, with the message to show as `message` (what Report.jsx displays): the Arabic
