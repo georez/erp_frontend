@@ -17,14 +17,15 @@ import ChartOfAccountsTable from './ChartOfAccountsTable';
  * @param {string} [props.execute]  "true" unless the URL says otherwise: there are no params to choose first, so the
  *   page shows the accounts as it opens, and تنفيذ reads them again
  */
-export default function ChartOfAccounts({ formId, formTitle = 'دليل الحسابات', execute = 'true', requestTime, params }) {
+export default function ChartOfAccounts({ formId, formTitle, execute = 'true', requestTime, params }) {
   const openLink = useOpenLink();
 
   const report = useReportPage({
     reportName: 'chartOfAccountsReport',
     page: 'chart-of-accounts',
     formId,
-    formTitle,
+    // Not a default parameter: the page on its own (no formTitle in its URL) passes ''
+    formTitle: formTitle || 'دليل الحسابات',
     params,
     execute,
     requestTime,

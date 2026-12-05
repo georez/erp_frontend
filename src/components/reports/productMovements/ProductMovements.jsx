@@ -64,7 +64,7 @@ function gridColumns(tab, detail, oneWarehouse, metadataColumns) {
  * in its URL (useReportPage).
  * All props come from the dashboard URL's search parameters, so they are strings.
  */
-export default function ProductMovements({ formId, formTitle = 'حركة صنف', execute, requestTime, params }) {
+export default function ProductMovements({ formId, formTitle, execute, requestTime, params }) {
   const openLink = useOpenLink();
   const [tabKey, setTabKey] = useState(SUMMARY_TAB);
   // The movement row clicked for its serials, and its tab's key
@@ -74,7 +74,8 @@ export default function ProductMovements({ formId, formTitle = 'حركة صنف'
     reportName: 'productMovementsReport',
     page: 'product-movements',
     formId,
-    formTitle,
+    // Not a default parameter: the page on its own (no formTitle in its URL) passes ''
+    formTitle: formTitle || 'حركة صنف',
     params,
     execute,
     requestTime,

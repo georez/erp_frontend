@@ -69,7 +69,7 @@ export default function StatementPage({ kind, formId, formTitle, execute, reques
     reportName: statement.reportName,
     page: statement.page,
     formId,
-    formTitle: formTitle ?? statement.title,
+    formTitle: formTitle || statement.title,
     params,
     execute,
     requestTime,

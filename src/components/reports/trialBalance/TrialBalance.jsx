@@ -17,14 +17,15 @@ import TrialBalanceTable from './TrialBalanceTable';
  * The rows come from the report trialBalanceReport; the page's state is in its URL (useReportPage). All props come
  * from the dashboard URL's search parameters, so they are strings.
  */
-export default function TrialBalance({ formId, formTitle = 'ميزان المراجعة', execute, requestTime, params }) {
+export default function TrialBalance({ formId, formTitle, execute, requestTime, params }) {
   const openLink = useOpenLink();
 
   const report = useReportPage({
     reportName: 'trialBalanceReport',
     page: 'trial-balance',
     formId,
-    formTitle,
+    // Not a default parameter: the page on its own (no formTitle in its URL) passes ''
+    formTitle: formTitle || 'ميزان المراجعة',
     params,
     execute,
     requestTime,

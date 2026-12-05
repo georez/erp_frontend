@@ -14,6 +14,7 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import { jwtDecode } from "jwt-decode";
 import { AuthContext } from "../AuthProvider";
 import { deleteJwtCookiesAction } from "@/actions/deleteJwtCookieAction";
+import { useToast } from "@/components/ui/Toasts";
 import { useRouter } from "next/navigation";
 import { openLinkOnPlainClick, useOpenLink } from "@/utils/useOpenLink";
 import { usePermissions } from "@/utils/usePermissions";
@@ -25,6 +26,7 @@ const drawerWidth = 240;
 function useLogout() {
   const { csrfFetch } = useContext(AuthContext);
   const router = useRouter();
+  const showToast = useToast();
   return async () => {
     // Ends the session on the server (its refresh tokens stop working) and clears the auth cookies
     let loggedOut = false;
@@ -39,7 +41,13 @@ function useLogout() {
     }
     if (!loggedOut) {
       // Backend unreachable or request rejected: at least remove the cookies from this browser
-      await deleteJwtCookiesAction();
+      try {
+        await deleteJwtCookiesAction();
+      } catch {
+        // The site itself is unreachable (no connection): the user is still signed in here, and should know it
+        showToast('تسجيل الخروج', 'تعذّر تسجيل الخروج: تحقق من الاتصال وحاول مرة أخرى');
+        return;
+      }
     }
     router.push('/login');
   };
