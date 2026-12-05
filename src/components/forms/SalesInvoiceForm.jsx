@@ -107,23 +107,49 @@ function batchOptionsUrl(productId, warehouseId, invoiceId) {
 const unitPriceAt = (publicPrice, discountPercent, vatPerUnit) =>
   Big(publicPrice).multiply(Big(100).subtract(Big(discountPercent))).divide(Big(100)).subtract(Big(vatPerUnit));
 
-/** What a line requesting the quantity sells: as much of it as is free, none when nothing is (as the backend works out). */
-function soldOf(requested, available) {
-  const free = Big(available).signum() > 0 ? Big(available) : Big(0);
-  return Big(requested).compareTo(free) > 0 ? free : Big(requested);
+/**
+ * What a line requesting the quantity sells: the smallest of what was requested, what is free (at least zero), and
+ * any active customer or user quota left (as the backend works out).
+ */
+function soldOf(requested, pricing) {
+  const available = Big(pricing.available);
+  let sold = Big(requested);
+  let free = Big(0);
+  if (available.signum() > 0) {
+    free = available;
+  }
+  if (free.compareTo(sold) < 0) {
+    sold = free;
+  }
+  if (pricing.customerQuotaLeft != null) {
+    const customerLeft = Big(pricing.customerQuotaLeft);
+    if (customerLeft.compareTo(sold) < 0) {
+      sold = customerLeft;
+    }
+  }
+  if (pricing.userQuotaLeft != null) {
+    const userLeft = Big(pricing.userQuotaLeft);
+    if (userLeft.compareTo(sold) < 0) {
+      sold = userLeft;
+    }
+  }
+  return sold;
 }
 
 /**
  * The product entry row's errors by field, and the line to send when it has none.
  *
- * @param available what's free of the product; null while it isn't known
- * @param batched   the units of the line named in batches before the draft went back to its products phase; null for
- *                  none
+ * @param pricing what the backend worked out for the line (free stock and quotas left); null while it isn't known
+ * @param batched the units of the line named in batches before the draft went back to its products phase; null for
+ *                none
  */
-function checkLineEntry(entry, available, batched) {
+function checkLineEntry(entry, pricing, batched) {
   const quantity = checkQuantity(entry.requestedQuantity);
   const discount = checkOptionalDiscount(entry.discountPercent);
-  const sold = quantity.quantity != null && available != null ? soldOf(quantity.quantity, available) : null;
+  let sold = null;
+  if (quantity.quantity != null && pricing != null) {
+    sold = soldOf(quantity.quantity, pricing);
+  }
   const underBatched = sold != null && batched != null && sold.compareTo(Big(batched)) < 0;
   const errors = {
     productId: missingProduct(entry.productId),
@@ -139,14 +165,26 @@ function checkLineEntry(entry, available, batched) {
   };
 }
 
-/** Under the requested quantity: what's free, and what of the quantity typed would be sold when that's less. */
-function requestedHelp(requested, available) {
-  const free = `المتاح ${formatAmount(available)}`;
-  const quantity = checkQuantity(requested).quantity;
-  if (quantity == null || Big(quantity).compareTo(Big(available)) <= 0) {
-    return free;
+/**
+ * Under the requested quantity: what's free, any active customer or user quota left, and what of the quantity typed
+ * would be sold when that's less.
+ */
+function requestedHelp(requested, pricing) {
+  let text = `المتاح ${formatAmount(pricing.available)}`;
+  if (pricing.customerQuotaLeft != null) {
+    text += ` · كوتا العميل ${formatAmount(pricing.customerQuotaLeft)}`;
   }
-  return `${free} · يُباع ${formatAmount(soldOf(quantity, available).toPlainString())} فقط`;
+  if (pricing.userQuotaLeft != null) {
+    text += ` · كوتا المستخدم ${formatAmount(pricing.userQuotaLeft)}`;
+  }
+  const quantity = checkQuantity(requested).quantity;
+  if (quantity != null) {
+    const sold = soldOf(quantity, pricing);
+    if (Big(quantity).compareTo(sold) > 0) {
+      text += ` · يُباع ${formatAmount(sold.toPlainString())} فقط`;
+    }
+  }
+  return text;
 }
 
 /** The batch entry row's errors by field, and the batch to send when it has none. */
@@ -297,14 +335,14 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   /** Sends the line, asking first about a discount under the minimum; the product stays, the rest is cleared. */
   const saveLine = async () => {
     const headerWarning = doc.isNew ? salesHeaderProblem(header) : null;
-    const { errors, line } = checkLineEntry(lineRow.entry, pricing?.available ?? null,
+    const { errors, line } = checkLineEntry(lineRow.entry, pricing ?? null,
       existingLine?.batchedQuantity ?? null);
     lineRow.setErrors({ ...errors, header: headerWarning });
     if (headerWarning || !line) {
       return;
     }
     // Nothing to sell: its discount doesn't matter yet, so it isn't asked about
-    const sellsSome = pricing == null || soldOf(line.requestedQuantity, pricing.available).signum() > 0;
+    const sellsSome = pricing == null || soldOf(line.requestedQuantity, pricing).signum() > 0;
     const question = sellsSome && underMinimumQuestion(line.discountPercent ?? discountItGets,
       pricing?.minimumDiscountPercent ?? null, products.labelOf(line.productId));
     if (question && !await confirm(question)) {
@@ -547,7 +585,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
         error={lineRow.errors.productId ?? pricingError?.message} />
       <EntryField label="الكمية المطلوبة" kind="numeric" value={lineRow.entry.requestedQuantity}
         onChange={lineRow.setField('requestedQuantity')} inputRef={quantityRef} error={lineRow.errors.requestedQuantity}
-        helperText={pricing ? requestedHelp(lineRow.entry.requestedQuantity, pricing.available) : undefined} />
+        helperText={pricing ? requestedHelp(lineRow.entry.requestedQuantity, pricing) : undefined} />
       <EntryField label={discountFieldLabel(productOption, SALES_DISCOUNT_LABEL)} kind="decimal"
         value={lineRow.entry.discountPercent}
         onChange={lineRow.setField('discountPercent')} inputRef={discountRef} disabled={!mayChangeDiscounts}

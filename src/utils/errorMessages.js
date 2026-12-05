@@ -246,6 +246,7 @@ export const ERROR_MESSAGES = Object.freeze({
   SALES_BATCHES_OVER_QUANTITY: 'تشغيلات "{productName}" مجموعها {batched}، أكثر من الكمية {quantity}',
   SALES_POST_NEEDS_BATCHES_PHASE: 'ليس لديك صلاحية الترحيل دون إدخال التشغيلات؛ انتقل إلى إدخال التشغيلات أولاً',
   SALES_CREDIT_LIMIT_EXCEEDED: 'رصيد "{customerName}" {balance} ومع الفاتورة ({total}) يتجاوز حد الائتمان {creditLimit}',
+  SALES_QUOTA_EXCEEDED: 'الكوتا لا تسمح بترحيل هذه الكميات (الكمية / المتبقي): {lines}. ارجع إلى مرحلة الأصناف واحفظ هذه الأصناف مرة أخرى ثم رحّل',
   // sales returns (SalesReturnService)
   SALES_RETURN_NOT_FOUND: 'مرتجع المبيعات رقم {returnId} غير موجود',
   SALES_RETURN_POSTED: 'مرتجع المبيعات رقم {returnId} مُرحَّل ولا يمكن تعديله',

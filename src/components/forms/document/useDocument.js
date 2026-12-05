@@ -64,14 +64,17 @@ export function useDocument({
   };
 
   /**
-   * Sends a request to the document and shows what it answers with; loads the document again if it failed, showing
-   * it as it was meanwhile (mutate with the key alone: given undefined as the data, SWR would empty the cache, and the
-   * form would show a new document).
+   * Sends a request to the document, shows what it answers with (and any warning it returned), or loads the document
+   * again if it failed, showing it as it was meanwhile (mutate with the key alone: given undefined as the data, SWR
+   * would empty the cache, and the form would show a new document).
    */
   const sendAndShow = async (id, path, method, body) => {
     const answered = await requests.send(urlOf(id, path), method, body);
     if (answered) {
       await mutateCache(urlOf(id), answered, { revalidate: false });
+      if (answered.warning) {
+        showToast(formTitle, answered.warning, 'warning');
+      }
     } else {
       await mutateCache(urlOf(id));
     }

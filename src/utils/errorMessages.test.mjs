@@ -205,6 +205,7 @@ const BACKEND_CODES = {
   SALES_BATCHES_OVER_QUANTITY: ['productName', 'quantity', 'batched'],
   SALES_POST_NEEDS_BATCHES_PHASE: [],
   SALES_CREDIT_LIMIT_EXCEEDED: ['customerName', 'creditLimit', 'balance', 'total'],
+  SALES_QUOTA_EXCEEDED: ['lines'],
   SALES_RETURN_NOT_FOUND: ['returnId'],
   SALES_RETURN_POSTED: ['returnId'],
   SALES_RETURN_LINE_NOT_FOUND: ['lineId'],
