@@ -23,6 +23,7 @@ import { PanelsMenu, ProductPanels, useShownPanels } from './document/ProductPan
 import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
+import { useDeleteReceivedSerial } from './document/useDeleteReceivedSerial';
 import { useEntryRow } from './document/useEntryRow';
 import { useFollowedProduct } from './document/useFollowedProduct';
 import { openPrintout } from '@/components/print/printPages';
@@ -239,6 +240,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     idParam: 'invoiceId', emptyHeader: EMPTY_HEADER, headerFrom, headerBody,
     headerTooLong: (typed) => descriptionTooLong(typed) || supplierNumberTooLong(typed),
   });
+  const deleteSerial = useDeleteReceivedSerial(doc);
   const { document: invoice, header, editable, isDraft, isPosted } = doc;
   const lineRow = useEntryRow(EMPTY_LINE);
   const batchRow = useEntryRow(EMPTY_BATCH);
@@ -525,7 +527,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       <Box>
         <SerialsSection rows={serialRows} editable={isDraft}
           onAdd={(batchId, serialNumber) => doc.sendToDraft(`/batches/${batchId}/serials`, 'POST', { serialNumber })}
-          onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
+          onDelete={deleteSerial} />
       </Box>
     </SideBySide>}
 

@@ -54,6 +54,10 @@ export function ConfirmProvider({ children }) {
       </DialogContent>}
       <DialogActions>
         <Button onClick={() => answer(false)}>إلغاء</Button>
+        {question?.otherLabel && <Button variant="outlined" color={question.otherColor ?? 'primary'}
+          onClick={() => answer('other')}>
+          {question.otherLabel}
+        </Button>}
         {/* Focused, as the browser's OK was: Enter confirms, Esc cancels */}
         <Button ref={confirmRef} variant="contained" color={question?.color ?? 'primary'} autoFocus
           onClick={() => answer(true)}>
@@ -66,11 +70,14 @@ export function ConfirmProvider({ children }) {
 
 /**
  * The function that asks the user to confirm: confirm({ title, message, confirmLabel, color }) opens the dialog and
- * resolves to true when they confirm, false when they cancel or close it.
+ * resolves to true when they confirm, false when they cancel or close it. With otherLabel the dialog offers a second
+ * way to go ahead, which resolves to 'other'.
  *
- * @returns {(question: { title: string, message?: string, confirmLabel?: string, color?: string }) => Promise<boolean>}
+ * @returns {(question: { title: string, message?: string, confirmLabel?: string, color?: string,
+ *   otherLabel?: string, otherColor?: string }) => Promise<boolean | 'other'>}
  *   title: the question ("حذف السجل رقم 4؟"); message: what it means, its lines kept; confirmLabel: the confirming
- *   button's text ("تأكيد" by default); color: that button's ("error" for a delete, "success" for posting)
+ *   button's text ("تأكيد" by default); color: that button's ("error" for a delete, "success" for posting);
+ *   otherLabel, otherColor: the second way's button, beside it
  */
 export function useConfirm() {
   const confirm = useContext(ConfirmContext);

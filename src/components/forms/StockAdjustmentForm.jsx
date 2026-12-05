@@ -18,6 +18,7 @@ import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from 
 import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
+import { useDeleteReceivedSerial } from './document/useDeleteReceivedSerial';
 import { useEntryRow } from './document/useEntryRow';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -212,6 +213,7 @@ export default function StockAdjustmentForm({ formId, formTitle, adjustmentId })
     api: '/api/stock-adjustments', documentId: adjustmentId, formId, formTitle, page: '/dashboard/stock-adjustment',
     idParam: 'adjustmentId', emptyHeader: EMPTY_HEADER, headerFrom, headerBody,
   });
+  const deleteSerial = useDeleteReceivedSerial(doc);
   const { document: adjustment, header, editable, isDraft, isPosted } = doc;
   const entryRow = useEntryRow(EMPTY_ENTRY);
   const { entry, setField } = entryRow;
@@ -360,7 +362,7 @@ ${missingSerials}`,
 
     <SerialsSection rows={serialRows} editable={editable}
       onAdd={(lineId, serialNumber) => doc.sendToDraft(`/lines/${lineId}/serials`, 'POST', { serialNumber })}
-      onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
+      onDelete={deleteSerial} />
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending}
       nextStep={{ onClick: post, disabled: cantPost(lines) }}

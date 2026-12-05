@@ -283,6 +283,8 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
   const columnDefs = gridColumns(isPosted, (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'),
     purchaseReturnDiscountLabel(vatMethod, againstInvoice));
   const partBonusLines = purchaseReturn?.partBonusLines ?? [];
+  // The lines were checked against the supplier, warehouse and invoice: these stay until the lines are deleted
+  const hasLines = lines.length > 0;
 
   /** A scan's product into the entry row: to pick its batch and enter its line. */
   const scannedIntoEntryRow = (productId) => {
@@ -295,17 +297,17 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
       <DocumentTitle title={purchaseReturn ? `مرتجع مشتريات رقم ${purchaseReturn.id}` : 'مرتجع مشتريات جديد'}
         status={documentStatus(purchaseReturn, { newLabel: 'جديد', postedLabel: 'مُرحَّل' })} />
       <HeaderCombobox id={`${formId}-supplier`} label="المورد" basis={220} options={suppliers.options}
-        value={header.supplierId} disabled={!editable || againstInvoice} placeholder="اختر المورد…"
+        value={header.supplierId} disabled={!editable || againstInvoice || hasLines} placeholder="اختر المورد…"
         onChange={(supplierId) => doc.changeHeader({ supplierId })} />
       <HeaderCombobox id={`${formId}-warehouse`} label="المخزن" basis={170} options={warehouses.options}
-        value={header.warehouseId} disabled={!editable || againstInvoice}
+        value={header.warehouseId} disabled={!editable || againstInvoice || hasLines}
         onChange={(warehouseId) => {
           // Its batches are another warehouse's
           setEntry((previous) => ({ ...previous, batch: null }));
           doc.changeHeader({ warehouseId });
         }} />
-      <TextField size="small" label="فاتورة المشتريات" placeholder="بدون" value={invoiceText} disabled={!editable}
-        sx={{ flex: '0 1 140px' }}
+      <TextField size="small" label="فاتورة المشتريات" placeholder="بدون" value={invoiceText}
+        disabled={!editable || hasLines} sx={{ flex: '0 1 140px' }}
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { inputMode: 'numeric', dir: 'ltr' } }}
         onChange={(event) => setTypedInvoice(event.target.value)} onBlur={enterInvoice} />
       <DescriptionField value={header.description} disabled={!editable}
@@ -354,7 +356,7 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
       // goes back only in part: posting would refuse either
       nextStep={{
         onClick: postReturn,
-        disabled: lines.length === 0 || purchaseReturn?.stockValue == null || partBonusLines.length > 0,
+        disabled: !hasLines || purchaseReturn?.stockValue == null || partBonusLines.length > 0,
       }}
       onDeleteDraft={deleteThisDraft} onNew={newReturn}
       onPrint={purchaseReturn ? () => openPrintout('purchase-return', purchaseReturn.id) : undefined}>

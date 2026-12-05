@@ -66,7 +66,7 @@ export async function confirmPartlySerialized(confirm, rows, title, products) {
  *                 batchNumber, expiryDate }] }
  * @param editable whether serials may be added and deleted (a draft's, at the step it takes them)
  * @param onAdd    (rowId, serialNumber): sends a serial for the row
- * @param onDelete (serial id): deletes one
+ * @param onDelete (serial id, its row): deletes one
  * @param actions  the document's own buttons, beside the section's title (e.g. the transfer's automatic serials)
  */
 export function SerialsSection({ rows, editable, onAdd, onDelete, actions }) {
@@ -158,7 +158,7 @@ export function SerialsSection({ rows, editable, onAdd, onDelete, actions }) {
         onKeyDown={handleSerialKeyDown} slotProps={{ htmlInput: { dir: 'ltr' } }} />
       <OkButton okRef={okRef} onClick={save} updating={false} />
     </EntryRow>}
-    <LinesGrid rows={serialRows} columnDefs={serialColumns({ readOnly: !editable, onDelete: (row) => onDelete(row.id) })}
+    <LinesGrid rows={serialRows} columnDefs={serialColumns({ readOnly: !editable, onDelete: (row) => onDelete(row.id, row) })}
       readOnly={!editable} onEdit={(row) => choose(rows.find((candidate) => candidate.rowId === row.rowId))}
       minHeight={100}
       emptyText={rows.length === 0 ? 'السيريالات تُدخل لبنود المستند: أدخل البنود أولاً، أو امسح كود DataMatrix'
