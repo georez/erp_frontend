@@ -86,7 +86,7 @@ export default function PermissionTree({ catalog, selected, onChange, fromRole =
 
   return <Stack spacing={1}>
     <Alert severity="info" sx={{ py: 0 }}>
-      كل صلاحية هنا طلب واحد إلى الخادم. تحتاج أغلب الشاشات أيضاً إلى «الإعدادات: عرض الإعدادات وبيانات الشركة»
+      كل صلاحية هنا طلب واحد إلى الخادم. تحتاج أغلب الشاشات أيضاً إلى «الإعدادات / عرض الإعدادات وبيانات الشركة»
       و«عرض الشعار» للطباعة، وإلى قوائم «القوائم المشتركة» التي تختار منها حقولها (العملاء، الأصناف، المخازن...).
     </Alert>
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
