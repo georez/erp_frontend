@@ -134,6 +134,7 @@ export const MENU_MODULES = [
       documentLink('فاتورة مبيعات', 'sales-invoice', '/api/sales-invoices'),
       reportLink('تقرير فواتير المبيعات', 'salesInvoicesReport'),
       reportLink('تقرير الكميات المحجوزة', 'salesReservationsReport'),
+      reportLink('الاصناف المطلوبه غير المتوفره', 'unmetDemandReport'),
       documentLink('مرتجع مبيعات', 'sales-return', '/api/sales-returns'),
       reportLink('تقرير مرتجعات المبيعات', 'salesReturnsReport'),
       reportLink('اصناف مرتجعات المبيعات', 'salesReturnItemsReport'),
