@@ -149,6 +149,7 @@ export const MENU_MODULES = [
       documentLink('تسوية مخزون', 'stock-adjustment', '/api/stock-adjustments'),
       documentLink('تحويل مخزني', 'stock-transfer', '/api/stock-transfers'),
       reportLink('تقرير أرصدة المخزون', 'stockBalancesReport'),
+      reportLink('ركود الاصناف', 'stagnantStockReport'),
       reportLink('المخزون في لحظة', 'stockAsOfReport'),
       reportPageLink('حركة صنف', 'product-movements', 'productMovementsReport'),
       reportLink('تقرير تسويات المخزون', 'stockAdjustmentsReport'),
