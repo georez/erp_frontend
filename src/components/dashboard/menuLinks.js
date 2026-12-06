@@ -88,6 +88,7 @@ export const MENU_MODULES = [
     links: [
       formLink('ادخال الأصناف', 'products'),
       reportLink('تقرير الأصناف', 'productsReport'),
+      reportLink('اصناف ذات سعرين', 'twoPriceProductsReport'),
       formLink('ادخال تصنيف الأصناف', 'product_categories'),
       reportLink('تقرير تصنيف الأصناف', 'productCategoriesReport'),
       formLink('ادخال الشركات المصنعة', 'manufacturers'),
