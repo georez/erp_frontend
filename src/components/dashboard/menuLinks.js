@@ -145,6 +145,7 @@ export const MENU_MODULES = [
     links: [
       documentLink('رصيد افتتاحي للمخزون', 'opening-balance', '/api/opening-balances'),
       reportLink('تقرير الأرصدة الافتتاحية', 'openingBalancesReport'),
+      reportLink('اصناف الرصيد الافتتاحى', 'openingBalanceItemsReport'),
       documentLink('تسوية مخزون', 'stock-adjustment', '/api/stock-adjustments'),
       documentLink('تحويل مخزني', 'stock-transfer', '/api/stock-transfers'),
       reportLink('تقرير أرصدة المخزون', 'stockBalancesReport'),
