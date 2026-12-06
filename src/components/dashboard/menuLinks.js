@@ -106,6 +106,7 @@ export const MENU_MODULES = [
       documentLink('مرتجع مشتريات', 'purchase-return', '/api/purchase-returns'),
       reportLink('تقرير مرتجعات المشتريات', 'purchaseReturnsReport'),
       reportLink('اصناف مردودات المشتريات', 'purchaseReturnItemsReport'),
+      reportLink('اصناف المشتريات', 'purchaseItemsReport'),
     ],
   },
   {
