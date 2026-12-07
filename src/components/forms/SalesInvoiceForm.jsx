@@ -109,7 +109,7 @@ const unitPriceAt = (publicPrice, discountPercent, vatPerUnit) =>
 
 /**
  * What a line requesting the quantity sells: the smallest of what was requested, what is free (at least zero), and
- * any active customer or user quota left (as the backend works out).
+ * any active customer or user quota left unless the user skips the quotas (as the backend works out).
  */
 function soldOf(requested, pricing) {
   const available = Big(pricing.available);
@@ -120,6 +120,9 @@ function soldOf(requested, pricing) {
   }
   if (free.compareTo(sold) < 0) {
     sold = free;
+  }
+  if (pricing.quotaSkipped) {
+    return sold;
   }
   if (pricing.customerQuotaLeft != null) {
     const customerLeft = Big(pricing.customerQuotaLeft);
@@ -166,8 +169,8 @@ function checkLineEntry(entry, pricing, batched) {
 }
 
 /**
- * Under the requested quantity: what's free, any active customer or user quota left, and what of the quantity typed
- * would be sold when that's less.
+ * Under the requested quantity: what's free, any active customer or user quota left (marked when the user skips the
+ * quotas), and what of the quantity typed would be sold when that's less.
  */
 function requestedHelp(requested, pricing) {
   let text = `المتاح ${formatAmount(pricing.available)}`;
@@ -176,6 +179,9 @@ function requestedHelp(requested, pricing) {
   }
   if (pricing.userQuotaLeft != null) {
     text += ` · كوتا المستخدم ${formatAmount(pricing.userQuotaLeft)}`;
+  }
+  if (pricing.quotaSkipped) {
+    text += ' (متخطاة)';
   }
   const quantity = checkQuantity(requested).quantity;
   if (quantity != null) {
