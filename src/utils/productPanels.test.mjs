@@ -3,25 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alternativeRows, daysBefore, DEFAULT_SHOWN, demandRows, PANEL_URLS, PANELS, periodProblem, purchaseRows, saleRows,
-  shownPanelsFrom, unpostedRows,
+  unpostedRows,
 } from './productPanels.js';
 
-test('only the details panel is on until the user chooses', () => {
+test('only the details panel is on when the page opens', () => {
   assert.deepEqual(DEFAULT_SHOWN, {
     details: true, unposted: false, purchases: false, sales: false, alternatives: false, demand: false,
   });
   assert.equal(PANELS.length, 6);
-});
-
-test('the stored choice is read over the defaults; spoiled text gives the defaults', () => {
-  assert.deepEqual(shownPanelsFrom(null), DEFAULT_SHOWN);
-  assert.deepEqual(shownPanelsFrom('not json'), DEFAULT_SHOWN);
-  assert.deepEqual(shownPanelsFrom('[true]'), DEFAULT_SHOWN);
-  const stored = shownPanelsFrom('{"details":false,"sales":true,"unknown":true,"demand":"yes"}');
-  assert.equal(stored.details, false);
-  assert.equal(stored.sales, true);
-  assert.equal(stored.demand, false, 'not a boolean: the default');
-  assert.equal('unknown' in stored, false);
 });
 
 test('a date the days before today, across a month and a year', () => {

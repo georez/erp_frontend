@@ -21,12 +21,15 @@ import {
   checkOptionalDiscount, checkQuantity, hasErrors, headerProblem, missingProduct, underMinimumQuestion,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import { SalesPanels, SalesPanelsMenu, useShownSalesPanels } from './document/SalesPanels';
 import { ScanBox } from './document/ScanBox';
 import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
 import { useEntryRow } from './document/useEntryRow';
+import { useFollowedProduct } from './document/useFollowedProduct';
 import { openPrintout } from '@/components/print/printPages';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { SALES_PANELS } from '@/utils/salesPanels';
 import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
 
 /*
@@ -47,6 +50,11 @@ import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
  *    serials (السيريالات). Posting chooses the batches of the other units itself (FEFO or LIFO, in الإعدادات), passing
  *    by batches holding serialized pieces, and says which products those are first.
  *
+ * Panels float over the page (SalesPanels, turned on and off in the header's menu): the details of the product the
+ * page last pointed at (an entry row's, or the grid row the focus moved to) and the customer's latest sales of it;
+ * what the customer asked for lately that the warehouse has free now; and what came into the warehouse lately, with
+ * what the quotas leave of it. A click on a product in those lists puts it in the entry row, with its quantity.
+ *
  * Posting straight from the products, without the batches phase, is for users who may. It's refused when the
  * customer's balance plus the total goes over their credit limit, and warns first about lines sold under their cost
  * and an invoice that sold nothing (it posts with zero totals and an empty entry, keeping its requests). Lines that
@@ -61,6 +69,7 @@ const EMPTY_BATCH = { productId: null, batch: null, quantity: '', quantityFilled
 const NO_BATCHES = [];
 
 const BATCH_ORDER_LABELS = { FEFO: 'الأقرب انتهاءً أولاً', LIFO: 'آخر وارد أولاً' };
+const PANEL_PERMISSIONS = Object.fromEntries(SALES_PANELS.map((panel) => [panel.key, panel.permission]));
 
 const headerFrom = (loaded) => ({
   customerId: loaded.customerId,
@@ -285,6 +294,10 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   const { document: invoice, header, editable, isDraft, isPosted } = doc;
   const lineRow = useEntryRow(EMPTY_LINE);
   const batchRow = useEntryRow(EMPTY_BATCH);
+  // The panels' product: the entry rows' or the grids' last pointed at
+  const [followedProductId, follow] = useFollowedProduct([lineRow.entry.productId, batchRow.entry.productId]);
+  const [shownPanels, setShownPanel] = useShownSalesPanels();
+  const mayShowPanel = (key) => permissions.has(PANEL_PERMISSIONS[key]);
 
   const productRef = useRef(null);
   const quantityRef = useRef(null);
@@ -296,6 +309,10 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   const batchOkRef = useRef(null);
 
   const lines = useMemo(() => invoice?.lines ?? [], [invoice]);
+  const invoiceProductIds = useMemo(() => lines.map((line) => line.productId), [lines]);
+  // What the panels ask again on: the invoice's lines (what's free, the quotas left and the discounts follow them)
+  const panelsVersion = [invoice?.status, ...lines.map((line) =>
+    `${line.productId}:${line.requestedQuantity}:${line.quantity}:${line.discountPercent}`)].join('|');
   const hasLines = lines.length > 0;
   const batchesPhase = invoice != null && invoice.status === 'BATCHES';
   // The products are entered, changed and deleted only in the products phase: fixed in the batches phase, until the
@@ -485,6 +502,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
     doc.openNew();
     lineRow.clear();
     batchRow.clear();
+    follow(null);
   };
 
   const deleteThisDraft = async () => {
@@ -528,6 +546,10 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
    * A scan's product into the entry row of the step: the products' (to type its quantity), or the batches' (to name a
    * batch), for a product of the invoice.
    */
+  /** A product clicked in a panel's list into the entry row, with the quantity (none: '' to type), to be sent. */
+  const pickedIntoEntryRow = (productId, quantity) => lineRow.fill({ ...EMPTY_LINE, productId, requestedQuantity: quantity },
+    quantityRef);
+
   const scannedIntoEntryRow = (productId) => {
     if (!batchesPhase) {
       lineRow.fill({ ...EMPTY_LINE, productId }, quantityRef);
@@ -552,7 +574,13 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
         onChange={(warehouseId) => doc.changeHeader({ warehouseId })} />
       <DescriptionField value={header.description} disabled={!editable}
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
+      <SalesPanelsMenu shown={shownPanels} setShown={setShownPanel} allowed={mayShowPanel} />
     </HeaderRow>
+
+    <SalesPanels productId={followedProductId} productName={products.labelOf(followedProductId)}
+      customerId={header.customerId} warehouseId={header.warehouseId} invoiceId={invoice?.id ?? null}
+      invoiceProductIds={invoiceProductIds} invoiceVersion={panelsVersion} shown={shownPanels}
+      setShown={setShownPanel} allowed={mayShowPanel} onPick={entersProducts ? pickedIntoEntryRow : null} />
 
     {invoice && !isPosted && <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
       رصيد العميل <bdi style={{ direction: 'ltr' }}>{formatAmount(invoice.customerBalance)}</bdi>
@@ -601,6 +629,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       <OkButton okRef={okRef} onClick={saveLine} updating={existingLine != null} />
     </EntryRow>}
     <LinesGrid rows={lines} columnDefs={lineColumnDefs} readOnly={!entersProducts} onEdit={editLine} minHeight={120}
+      onFocusRow={(line) => follow(line.productId)}
       emptyText={doc.isNew ? NEW_DOCUMENT_HINT : 'أدخل أصناف الفاتورة: الصنف والكمية المطلوبة ثم OK'} />
 
     {/* Phase 2, optional: batches named for the products' units */}
@@ -622,6 +651,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
           <OkButton okRef={batchOkRef} onClick={saveBatch} updating={editingExistingBatch} />
         </EntryRow>}
         <LinesGrid rows={batchRows} columnDefs={batchColumnDefs} readOnly={isPosted} onEdit={editBatch} minHeight={100}
+          onFocusRow={(row) => follow(row.productId)}
           emptyText={isPosted ? 'لم يُسحب شيء من المخزون'
             : `حدّد تشغيلات ما تريد من الأصناف ثم OK؛ تُختار تشغيلات الباقي عند الترحيل (${batchOrderLabel})`} />
       </Box>
