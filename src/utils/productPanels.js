@@ -3,6 +3,7 @@
  * asks the backend (ProductPanelsService, ProductDetailsService) and its rows, formatted. The panels lay them out
  * (components/forms/document/ProductPanels).
  */
+import { daysBefore, periodProblem, shownFrom, urlOf } from './panels.js';
 import { amount, NONE, percent, shownDate } from './productDetails.js';
 
 /** The page's panels, in the menu's order: each with its title and the permission it needs (its endpoint). */
@@ -18,52 +19,19 @@ export const PANELS = [
 /** Which panels are on until the user chooses: the product details only, as before the others were added. */
 export const DEFAULT_SHOWN = Object.fromEntries(PANELS.map((panel) => [panel.key, panel.key === 'details']));
 
+const PANELS_WITH_DEFAULTS = PANELS.map((panel) => ({ ...panel, shownByDefault: DEFAULT_SHOWN[panel.key] }));
+
 /**
  * Which panels are on, from what was stored (JSON of { key: true/false }); the defaults for a panel the text doesn't
  * name, and for text that isn't such JSON (none stored, or spoiled).
  */
-export function shownPanelsFrom(text) {
-  let stored = {};
-  try {
-    const parsed = JSON.parse(text ?? '{}');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      stored = parsed;
-    }
-  } catch {
-    // Not JSON: the defaults
-  }
-  return Object.fromEntries(PANELS.map(({ key }) => [key,
-    typeof stored[key] === 'boolean' ? stored[key] : DEFAULT_SHOWN[key]]));
-}
+export const shownPanelsFrom = (text) => shownFrom(text, PANELS_WITH_DEFAULTS);
 
-// --- dates ---
-
-/** "YYYY-MM-DD" of the date the days before today (a Date: the user's own day). */
-export function daysBefore(days, today = new Date()) {
-  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
-  const twoDigits = (number) => String(number).padStart(2, '0');
-  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
-}
-
-/** What's wrong with a period ("YYYY-MM-DD" ends, '' for none), or nothing. */
-export function periodProblem(from, to) {
-  if (!from || !to) {
-    return 'اختر بداية الفترة ونهايتها';
-  }
-  return from > to ? 'بداية الفترة بعد نهايتها' : null;
-}
+export { daysBefore, periodProblem };
 
 // --- what each panel asks ---
 
-function url(path, params) {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([name, value]) => {
-    if (value != null && value !== '') {
-      query.set(name, value);
-    }
-  });
-  return `/api/purchase-invoices/${path}?${query}`;
-}
+const url = (path, params) => urlOf(`/api/purchase-invoices/${path}`, params);
 
 /**
  * Each panel's query, from what the page has: the product, the open invoice (its id, none while new), the dates the

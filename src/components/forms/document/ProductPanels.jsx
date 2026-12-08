@@ -1,15 +1,11 @@
 'use client';
 
-import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
+import { Checkbox, FormControlLabel, Table, TableBody, TableCell, TableRow } from '@mui/material';
+import { useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, FormControlLabel, ListItemIcon, ListItemText, Menu, MenuItem, Table, TableBody,
-  TableCell, TableHead, TableRow, Typography,
-} from '@mui/material';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import useSWR from 'swr';
-import FloatingPanel from '@/components/dashboard/FloatingPanel';
-import { TextDateTimeField } from '@/components/ui/DateTimeFields';
-import { fetchJson } from '@/utils/fetchJson';
+  CELL, DataPanel, DateField, PanelMessage, PanelsMenu as AnyPanelsMenu, RowsTable, rowsOrNone, useStoredPanels, Value,
+  VALUE_CELL,
+} from './panelParts';
 import {
   alternativeRows, daysBefore, demandRows, PANEL_URLS, PANELS, periodProblem, purchaseRows, saleRows,
   shownPanelsFrom, unpostedRows,
@@ -23,64 +19,17 @@ import {
  * this computer.
  */
 
-// --- which panels are on, kept on this computer ---
-
 const STORAGE_KEY = 'erp.purchaseInvoice.panels';
-// Said when this tab changes the choice: the storage event only tells the other tabs
-const CHANGED_EVENT = 'erp-purchase-panels-changed';
-
-function subscribe(onChange) {
-  window.addEventListener('storage', onChange);
-  window.addEventListener(CHANGED_EVENT, onChange);
-  return () => {
-    window.removeEventListener('storage', onChange);
-    window.removeEventListener(CHANGED_EVENT, onChange);
-  };
-}
-
-const storedText = () => window.localStorage.getItem(STORAGE_KEY);
-// None on the server and while the page is hydrated: the defaults then
-const noStoredText = () => null;
 
 /**
  * Which panels are on ({ key: true/false }, utils/productPanels.PANELS), as last chosen on this computer, and
  * setShown(key, on) to change one.
  */
-export function useShownPanels() {
-  const text = useSyncExternalStore(subscribe, storedText, noStoredText);
-  const shown = useMemo(() => shownPanelsFrom(text), [text]);
-  const setShown = useCallback((key, on) => {
-    const next = { ...shownPanelsFrom(storedText()), [key]: on };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event(CHANGED_EVENT));
-  }, []);
-  return [shown, setShown];
-}
+export const useShownPanels = () => useStoredPanels(STORAGE_KEY, shownPanelsFrom);
 
-/**
- * The header's button that turns the panels on and off: a menu of the panels the user may see, each with its tick. The
- * menu stays open while ticking.
- *
- * @param allowed (key) => whether the user may see the panel (its permission)
- */
-export function PanelsMenu({ shown, setShown, allowed }) {
-  const [anchor, setAnchor] = useState(null);
-  const panels = PANELS.filter((panel) => allowed(panel.key));
-  if (panels.length === 0) {
-    return null;
-  }
-  return <>
-    <Button size="small" variant="outlined" startIcon={<ViewQuiltIcon />} sx={{ flexShrink: 0 }}
-      onClick={(event) => setAnchor(event.currentTarget)}>
-      اللوحات
-    </Button>
-    <Menu anchorEl={anchor} open={anchor != null} onClose={() => setAnchor(null)}>
-      {panels.map((panel) => <MenuItem key={panel.key} dense onClick={() => setShown(panel.key, !shown[panel.key])}>
-        <ListItemIcon><Checkbox size="small" edge="start" checked={shown[panel.key]} tabIndex={-1} disableRipple /></ListItemIcon>
-        <ListItemText>{panel.title}</ListItemText>
-      </MenuItem>)}
-    </Menu>
-  </>;
+/** The header's button that turns the panels on and off (panelParts.PanelsMenu). */
+export function PanelsMenu(props) {
+  return <AnyPanelsMenu panels={PANELS} {...props} />;
 }
 
 // --- the panels' parts ---
@@ -96,58 +45,8 @@ const DEFAULT_BOXES = {
   alternatives: { x: 16, y: 626, width: 560, height: 300 },
 };
 
-// Low rows in the tables' usual text size, black lines between them (as the details panel has them). Numbers and dates
-// stay on one line; names (a column marked wrap) wrap, so the table fits its panel
-const CELL = { py: 0.125, px: 0.75, borderBottom: 1, borderColor: 'common.black', whiteSpace: 'nowrap' };
-const WRAPPED = { whiteSpace: 'normal', minWidth: 72 };
-const HEAD_CELL = { ...CELL, fontWeight: 700, backgroundColor: 'grey.100' };
-const VALUE_CELL = { ...CELL, fontWeight: 600 };
 // The open invoice's row among the unposted ones
 const OPEN_INVOICE_COLOR = '#fff9c4';
-
-function PanelMessage({ children }) {
-  return <Typography variant="body2" color="text.secondary" sx={{ px: 0.75, py: 0.5 }}>{children}</Typography>;
-}
-
-/** A value isolated from the text around it, in the direction of its first letter (as the details panel does). */
-function Value({ children }) {
-  return <bdi dir="auto">{children}</bdi>;
-}
-
-/**
- * A table of rows (objects with a key) under their columns ({ key, label, wrap? }): a wrap column's text wraps.
- *
- * @param colorOf (row) => a row's background, or nothing
- */
-function RowsTable({ columns, rows, colorOf = () => undefined }) {
-  return <Table size="small" stickyHeader>
-    <TableHead>
-      <TableRow>
-        {columns.map((column) => <TableCell key={column.key} sx={{ ...HEAD_CELL, ...(column.wrap && WRAPPED) }}>
-          {column.label}
-        </TableCell>)}
-      </TableRow>
-    </TableHead>
-    <TableBody>
-      {rows.map((row) => <TableRow key={row.key} sx={{ backgroundColor: colorOf(row) }}>
-        {columns.map((column) => <TableCell key={column.key} sx={{ ...VALUE_CELL, ...(column.wrap && WRAPPED) }}>
-          <Value>{row[column.key]}</Value>
-        </TableCell>)}
-      </TableRow>)}
-    </TableBody>
-  </Table>;
-}
-
-/** The fields over a panel's table: dates, and whether to count the invoice's warehouse only. */
-function Controls({ children }) {
-  return <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 0.75, pt: 1, pb: 0.5 }}>
-    {children}
-  </Box>;
-}
-
-function DateField({ label, value, onChange }) {
-  return <TextDateTimeField kind="date" label={label} value={value} onChange={onChange} sx={{ width: 190 }} />;
-}
 
 /**
  * Whether to count the invoice's warehouse only: off (all warehouses) until ticked; it can't be ticked, and counts as
@@ -159,54 +58,10 @@ function WarehouseOnly({ checked, onChange, warehouseId }) {
       onChange={(event) => onChange(event.target.checked)} />} />;
 }
 
-/**
- * A panel's data from the backend while it's visible: the last product's stays while the next one's loads, so moving
- * down the grid doesn't flicker.
- *
- * @param url     the panel's query (utils/productPanels.PANEL_URLS); none: nothing to ask
- * @param version anything that changes when the answer may have (e.g. the open invoice's line of the product): asked
- *                again then
- */
-function usePanelData(url, visible, version) {
-  return useSWR(visible && url ? [url, version] : null, ([path]) => fetchJson(path), { keepPreviousData: true });
-}
-
-/**
- * A panel: its title (the panel's and the product's name), the fields over it, then what it shows once loaded.
- *
- * @param body (data) => what to show of the loaded data
- * @param note shown instead of the data, when there's nothing to ask (e.g. a period that ends before it starts)
- */
-function Panel({ panelKey, productName, visible, onHide, url, version, controls, note, body }) {
+/** A panel of the product: its title is the panel's and the product's name (panelParts.DataPanel). */
+function Panel({ panelKey, productName, ...props }) {
   const panel = PANELS.find((candidate) => candidate.key === panelKey);
-  const { data, error } = usePanelData(url, visible, version);
-
-  const content = () => {
-    if (note) {
-      return <PanelMessage>{note}</PanelMessage>;
-    }
-    if (error) {
-      return <Alert severity="error" sx={{ m: 1 }}>{error.message}</Alert>;
-    }
-    if (data === undefined) {
-      return <PanelMessage>جارٍ التحميل…</PanelMessage>;
-    }
-    return body(data);
-  };
-
-  return <FloatingPanel title={`${panel.title} · ${productName ?? ''}`} defaultBox={DEFAULT_BOXES[panelKey]}
-    visible={visible} onClose={onHide}>
-    {visible && <>
-      {controls && <Controls>{controls}</Controls>}
-      {content()}
-    </>}
-  </FloatingPanel>;
-}
-
-/** A table of the rows, or a line saying there are none. */
-function rowsOrNone(columns, rows, colorOf) {
-  return rows.length === 0 ? <PanelMessage>لا يوجد</PanelMessage>
-    : <RowsTable columns={columns} rows={rows} colorOf={colorOf} />;
+  return <DataPanel title={`${panel.title} · ${productName ?? ''}`} defaultBox={DEFAULT_BOXES[panelKey]} {...props} />;
 }
 
 // --- the panels ---
