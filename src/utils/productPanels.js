@@ -1,14 +1,19 @@
 /*
- * The purchase invoice page's product panels in words: which panels there are, which of them the user has on, what each
+ * The purchase invoice page's product panels in words: which panels there are, which of them are on at first, what each
  * asks the backend (ProductPanelsService, ProductDetailsService) and its rows, formatted. The panels lay them out
  * (components/forms/document/ProductPanels).
  */
-import { daysBefore, periodProblem, shownFrom, urlOf } from './panels.js';
+import { daysBefore, defaultShown, periodProblem, urlOf } from './panels.js';
 import { amount, NONE, percent, shownDate } from './productDetails.js';
 
-/** The page's panels, in the menu's order: each with its title and the permission it needs (its endpoint). */
+/**
+ * The page's panels, in the menu's order: each with its title, the permission it needs (its endpoint), and whether it's
+ * on when the page opens.
+ */
 export const PANELS = [
-  { key: 'details', title: 'تفاصيل الصنف', permission: 'GET /api/purchase-invoices/product-details' },
+  {
+    key: 'details', title: 'تفاصيل الصنف', permission: 'GET /api/purchase-invoices/product-details', shownByDefault: true,
+  },
   { key: 'unposted', title: 'فواتير شراء غير مرحلة', permission: 'GET /api/purchase-invoices/product-unposted' },
   { key: 'purchases', title: 'مشتريات مرحلة', permission: 'GET /api/purchase-invoices/product-purchases' },
   { key: 'sales', title: 'مبيعات مرحلة', permission: 'GET /api/purchase-invoices/product-sales' },
@@ -16,16 +21,8 @@ export const PANELS = [
   { key: 'demand', title: 'المبيع والمطلوب', permission: 'GET /api/purchase-invoices/product-demand' },
 ];
 
-/** Which panels are on until the user chooses: the product details only, as before the others were added. */
-export const DEFAULT_SHOWN = Object.fromEntries(PANELS.map((panel) => [panel.key, panel.key === 'details']));
-
-const PANELS_WITH_DEFAULTS = PANELS.map((panel) => ({ ...panel, shownByDefault: DEFAULT_SHOWN[panel.key] }));
-
-/**
- * Which panels are on, from what was stored (JSON of { key: true/false }); the defaults for a panel the text doesn't
- * name, and for text that isn't such JSON (none stored, or spoiled).
- */
-export const shownPanelsFrom = (text) => shownFrom(text, PANELS_WITH_DEFAULTS);
+/** Which panels are on when the page opens: the product details only. */
+export const DEFAULT_SHOWN = defaultShown(PANELS);
 
 export { daysBefore, periodProblem };
 

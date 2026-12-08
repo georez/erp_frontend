@@ -1,27 +1,11 @@
 /*
  * What a document page's floating panels share in words (the purchase invoice's, utils/productPanels, and the sales
- * invoice's, utils/salesPanels): which of them are on, and their dates.
+ * invoice's, utils/salesPanels): which of them are on when a page opens, and their dates.
  */
 
-/**
- * Which panels are on, from what was stored (JSON of { key: true/false }); a panel's default (shownByDefault) for one
- * the text doesn't name, and for text that isn't such JSON (none stored, or spoiled).
- *
- * @param panels the page's panels: { key, shownByDefault? }
- */
-export function shownFrom(text, panels) {
-  let stored = {};
-  try {
-    const parsed = JSON.parse(text ?? '{}');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      stored = parsed;
-    }
-  } catch {
-    // Not JSON: the defaults
-  }
-  return Object.fromEntries(panels.map(({ key, shownByDefault }) => [key,
-    typeof stored[key] === 'boolean' ? stored[key] : shownByDefault === true]));
-}
+/** Which panels are on when a page opens: { key: true/false }, each panel's shownByDefault. */
+export const defaultShown = (panels) => Object.fromEntries(panels.map(({ key, shownByDefault }) =>
+  [key, shownByDefault === true]));
 
 const twoDigits = (number) => String(number).padStart(2, '0');
 

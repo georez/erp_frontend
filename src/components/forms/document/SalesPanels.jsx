@@ -1,14 +1,13 @@
 'use client';
 
 import { Typography } from '@mui/material';
-import { useState } from 'react';
 import {
-  DataPanel, DateField, LabelledRows, PanelsMenu, rowsOrNone, useStoredPanels,
+  DataPanel, DateField, LabelledRows, PanelsMenu, rowsOrNone, usePanelState, useShownPanelState,
 } from './panelParts';
 import { daysBefore, periodProblem } from '@/utils/panels';
 import {
-  customerSaleRows, dateTimeText, demandRows, incomingRows, latestSixAm, noteOf, SALES_PANEL_URLS, SALES_PANELS,
-  salesDetailsRows, shownSalesPanelsFrom,
+  customerSaleRows, demandRows, incomingRows, latestSixAm, nextSixAm, noteOf, SALES_PANEL_URLS, SALES_PANELS,
+  SALES_DEFAULT_SHOWN, salesDetailsRows,
 } from '@/utils/salesPanels';
 
 /*
@@ -18,13 +17,15 @@ import {
  * - what the customer asked for lately and didn't get, that the warehouse has free now, and the products that came
  *   into the warehouse lately and that it still has, with what the quotas leave of each for the customer: a click on
  *   one puts it in the entry row, with its quantity.
- * Which of them are on is chosen in the header's menu (SalesPanelsMenu) and kept on this computer.
+ * Which of them are on is chosen in the header's menu (SalesPanelsMenu), for as long as the page is open; a panel's
+ * own fields (its dates) start afresh each time it's turned on or off.
  */
 
-const STORAGE_KEY = 'erp.salesInvoice.panels';
-
-/** Which panels are on ({ key: true/false }), as last chosen on this computer, and setShown(key, on) to change one. */
-export const useShownSalesPanels = () => useStoredPanels(STORAGE_KEY, shownSalesPanelsFrom);
+/**
+ * Which panels are on ({ key: true/false }), the details only when the page opens, and setShown(key, on) to change
+ * one.
+ */
+export const useShownSalesPanels = () => useShownPanelState(SALES_DEFAULT_SHOWN);
 
 /** The header's button that turns the panels on and off. */
 export function SalesPanelsMenu(props) {
@@ -80,8 +81,8 @@ function DetailsPanel({ page, visible, onHide, version }) {
 const CUSTOMER_SALES_DAYS = 10;
 
 /** The customer's posted sales of the product since a date (by default the last days), the latest first. */
-function CustomerSalesPanel({ page, visible, onHide, version }) {
-  const [from, setFrom] = useState(() => daysBefore(CUSTOMER_SALES_DAYS));
+function CustomerSalesPanel({ page, on, visible, onHide, version }) {
+  const [from, setFrom] = usePanelState(() => daysBefore(CUSTOMER_SALES_DAYS), on);
   return <DataPanel title={titleOf('customerSales', page.productName)} defaultBox={DEFAULT_BOXES.customerSales}
     visible={visible} onHide={onHide} url={SALES_PANEL_URLS.customerSales({ ...page, from })} version={version}
     note={noteOf(['customer'], page) ?? (from ? null : 'اختر التاريخ')}
@@ -95,8 +96,8 @@ const DEMAND_DAYS = 3;
  * What the customer asked for since a date (by default the last days) and didn't get, that the warehouse has free now;
  * the products already on the invoice left out.
  */
-function DemandPanel({ page, visible, onHide, version, onPick }) {
-  const [from, setFrom] = useState(() => daysBefore(DEMAND_DAYS));
+function DemandPanel({ page, on, visible, onHide, version, onPick }) {
+  const [from, setFrom] = usePanelState(() => daysBefore(DEMAND_DAYS), on);
   return <DataPanel title={titleOf('demand')} defaultBox={DEFAULT_BOXES.demand} visible={visible} onHide={onHide}
     url={SALES_PANEL_URLS.demand({ ...page, from })} version={version}
     note={noteOf(['customer', 'warehouse'], page) ?? (from ? null : 'اختر التاريخ')}
@@ -111,12 +112,12 @@ function DemandPanel({ page, visible, onHide, version, onPick }) {
 }
 
 /**
- * The products that came into the warehouse in a period (by default from the latest 06:00 until now) that it still has
- * free, with what the quotas leave of each for the customer, the most first.
+ * The products that came into the warehouse in a period that it still has free, with what the quotas leave of each for
+ * the customer, the most first; at first from the latest 06:00 to the next one (a whole quota day).
  */
-function IncomingPanel({ page, visible, onHide, version, onPick }) {
-  const [from, setFrom] = useState(() => latestSixAm());
-  const [to, setTo] = useState(() => dateTimeText(new Date()));
+function IncomingPanel({ page, on, visible, onHide, version, onPick }) {
+  const [from, setFrom] = usePanelState(latestSixAm, on);
+  const [to, setTo] = usePanelState(nextSixAm, on);
   return <DataPanel title={titleOf('incoming')} defaultBox={DEFAULT_BOXES.incoming} visible={visible} onHide={onHide}
     url={SALES_PANEL_URLS.incoming({ ...page, from, to })} version={version}
     note={noteOf(['customer', 'warehouse'], page) ?? periodProblem(from, to)}
@@ -153,7 +154,7 @@ export function SalesPanels({
 }) {
   const page = { productId, productName, customerId, warehouseId, invoiceId, invoiceProductIds };
   const props = (key, needsProduct) => ({
-    page, version: invoiceVersion, onHide: () => setShown(key, false),
+    page, version: invoiceVersion, on: shown[key], onHide: () => setShown(key, false),
     visible: allowed(key) && shown[key] && (!needsProduct || productId != null),
   });
   return <>

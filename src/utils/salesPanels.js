@@ -2,12 +2,12 @@
  * The sales invoice page's panels in words: which panels there are, what each asks the backend (SalesPanelsService) and
  * its rows, formatted. The panels lay them out (components/forms/document/SalesPanels).
  */
-import { dateTimeText, periodProblem, shownFrom, urlOf } from './panels.js';
+import { dateTimeText, defaultShown, periodProblem, urlOf } from './panels.js';
 import { amount, NONE, percent, shownDate } from './productDetails.js';
 
 /**
  * The page's panels, in the menu's order: each with its title, the permission it needs (its endpoint), and whether
- * it's on until the user chooses (the product details only).
+ * it's on when the page opens (the product details only).
  */
 export const SALES_PANELS = [
   { key: 'details', title: 'تفاصيل الصنف', permission: 'GET /api/sales-invoices/product-details', shownByDefault: true },
@@ -16,20 +16,30 @@ export const SALES_PANELS = [
   { key: 'incoming', title: 'الوارد للمخزن', permission: 'GET /api/sales-invoices/incoming-products' },
 ];
 
-/** Which panels are on, from what was stored (JSON of { key: true/false }), the defaults for the rest. */
-export const shownSalesPanelsFrom = (text) => shownFrom(text, SALES_PANELS);
+/** Which panels are on when the page opens. */
+export const SALES_DEFAULT_SHOWN = defaultShown(SALES_PANELS);
 
 // --- dates ---
 
 /**
- * "YYYY-MM-DDTHH:mm" of the latest 06:00 (a Date: the user's own clock): today's from 06:00 on, yesterday's before
- * (the quota day starts then too).
+ * The latest 06:00 (a Date: the user's own clock): today's from 06:00 on, yesterday's before (the quota day starts
+ * then too).
  */
-export function latestSixAm(now = new Date()) {
+function latestSixAmDate(now) {
   const sixAm = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, 0);
   if (now < sixAm) {
     sixAm.setDate(sixAm.getDate() - 1);
   }
+  return sixAm;
+}
+
+/** "YYYY-MM-DDTHH:mm" of the latest 06:00: the day's start. */
+export const latestSixAm = (now = new Date()) => dateTimeText(latestSixAmDate(now));
+
+/** "YYYY-MM-DDTHH:mm" of the next 06:00: the day's end, a day after its start. */
+export function nextSixAm(now = new Date()) {
+  const sixAm = latestSixAmDate(now);
+  sixAm.setDate(sixAm.getDate() + 1);
   return dateTimeText(sixAm);
 }
 
@@ -138,5 +148,3 @@ export function incomingRows(incoming) {
     quantity: Number(row.quota) > 0 ? row.quota : '',
   }));
 }
-
-export { dateTimeText };

@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Checkbox, ListItemIcon, ListItemText, Menu, MenuItem, Table, TableBody, TableCell, TableHead,
   TableRow, Typography,
 } from '@mui/material';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState } from 'react';
 import useSWR from 'swr';
 import FloatingPanel from '@/components/dashboard/FloatingPanel';
 import { TextDateTimeField } from '@/components/ui/DateTimeFields';
@@ -13,44 +13,43 @@ import { fetchJson } from '@/utils/fetchJson';
 
 /*
  * What a document page's floating panels are made of (the purchase invoice's, ProductPanels, and the sales invoice's,
- * SalesPanels): which of them are on, kept on this computer, and the header's menu that turns them on and off; a panel
+ * SalesPanels): which of them are on, and the header's menu that turns them on and off; a panel
  * with its fields and what it loaded; its tables.
  */
 
-// --- which panels are on, kept on this computer ---
-
-// Said when this tab changes a choice: the storage event only tells the other tabs
-const CHANGED_EVENT = 'erp-panels-changed';
-
-function subscribe(onChange) {
-  window.addEventListener('storage', onChange);
-  window.addEventListener(CHANGED_EVENT, onChange);
-  return () => {
-    window.removeEventListener('storage', onChange);
-    window.removeEventListener(CHANGED_EVENT, onChange);
-  };
-}
-
-// None on the server and while the page is hydrated: the defaults then
-const noStoredText = () => null;
+// --- which panels are on ---
 
 /**
- * Which of a page's panels are on ({ key: true/false }), as last chosen on this computer, and setShown(key, on) to
- * change one.
+ * Which of a page's panels are on ({ key: true/false }), and setShown(key, on) to change one. Kept while the page is
+ * open only: a page opened again starts from the defaults.
  *
- * @param storageKey where the page keeps its choice (localStorage)
- * @param shownFrom  (stored text) => { key: true/false }, the defaults for what the text doesn't say
+ * @param defaults which are on when the page opens
  */
-export function useStoredPanels(storageKey, shownFrom) {
-  const storedText = useCallback(() => window.localStorage.getItem(storageKey), [storageKey]);
-  const text = useSyncExternalStore(subscribe, storedText, noStoredText);
-  const shown = useMemo(() => shownFrom(text), [shownFrom, text]);
-  const setShown = useCallback((key, on) => {
-    const next = { ...shownFrom(storedText()), [key]: on };
-    window.localStorage.setItem(storageKey, JSON.stringify(next));
-    window.dispatchEvent(new Event(CHANGED_EVENT));
-  }, [storageKey, shownFrom, storedText]);
+export function useShownPanelState(defaults) {
+  const [shown, setShownPanels] = useState(defaults);
+  const setShown = useCallback((key, on) => setShownPanels((previous) => ({ ...previous, [key]: on })), []);
   return [shown, setShown];
+}
+
+/**
+ * One of a panel's own values (a date, a tick), as useState gives it, but back to its first value each time the user
+ * turns the panel on or off: a panel turned on again starts afresh (e.g. from today's dates).
+ *
+ * @param initial () => the first value, worked out again at each reset
+ * @param on      whether the user has the panel on (their choice, not whether it shows: a panel that waits for a
+ *                product keeps its values when one is chosen)
+ */
+export function usePanelState(initial, on) {
+  const [state, setState] = useState(() => ({ value: initial(), on }));
+  let { value } = state;
+  // Reset while rendering (React's way of adjusting state to a change in what's given), so no render shows, or asks
+  // the backend for, the old value
+  if (state.on !== on) {
+    value = initial();
+    setState({ value, on });
+  }
+  const setValue = useCallback((next) => setState((previous) => ({ ...previous, value: next })), []);
+  return [value, setValue];
 }
 
 /**

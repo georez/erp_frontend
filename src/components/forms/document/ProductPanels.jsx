@@ -1,31 +1,28 @@
 'use client';
 
 import { Checkbox, FormControlLabel, Table, TableBody, TableCell, TableRow } from '@mui/material';
-import { useState } from 'react';
 import {
-  CELL, DataPanel, DateField, PanelMessage, PanelsMenu as AnyPanelsMenu, RowsTable, rowsOrNone, useStoredPanels, Value,
+  CELL, DataPanel, DateField, PanelMessage, PanelsMenu as AnyPanelsMenu, RowsTable, rowsOrNone, usePanelState, useShownPanelState, Value,
   VALUE_CELL,
 } from './panelParts';
 import {
-  alternativeRows, daysBefore, demandRows, PANEL_URLS, PANELS, periodProblem, purchaseRows, saleRows,
-  shownPanelsFrom, unpostedRows,
+  alternativeRows, daysBefore, DEFAULT_SHOWN, demandRows, PANEL_URLS, PANELS, periodProblem, purchaseRows, saleRows,
+  unpostedRows,
 } from '@/utils/productPanels';
 
 /*
  * The purchase invoice page's product panels besides its details (ProductDetailsPanel), each floating over the page and
  * following the product the page last pointed at: the unposted purchase invoices that have it; its posted purchases
  * and sales since a date; the other faxes' offers the suggestion recorded for the invoice's line of it; and what was
- * sold and asked for of it in a period. Which of them are on is chosen in the header's menu (PanelsMenu) and kept on
- * this computer.
+ * sold and asked for of it in a period. Which of them are on is chosen in the header's menu (PanelsMenu), for as long
+ * as the page is open; a panel's own fields (its dates and ticks) start afresh each time it's turned on or off.
  */
-
-const STORAGE_KEY = 'erp.purchaseInvoice.panels';
 
 /**
- * Which panels are on ({ key: true/false }, utils/productPanels.PANELS), as last chosen on this computer, and
+ * Which panels are on ({ key: true/false }, utils/productPanels.PANELS), the details only when the page opens, and
  * setShown(key, on) to change one.
  */
-export const useShownPanels = () => useStoredPanels(STORAGE_KEY, shownPanelsFrom);
+export const useShownPanels = () => useShownPanelState(DEFAULT_SHOWN);
 
 /** The header's button that turns the panels on and off (panelParts.PanelsMenu). */
 export function PanelsMenu(props) {
@@ -110,9 +107,9 @@ const withWarehouse = (columns, allWarehouses) => (allWarehouses
  * The product's posted purchases or sales since a date (by default the days before today), in all warehouses or in
  * the invoice's.
  */
-function SincePanel({ panelKey, days, columns, rowsOf, productId, productName, warehouseId, visible, onHide }) {
-  const [from, setFrom] = useState(() => daysBefore(days));
-  const [warehouseOnly, setWarehouseOnly] = useState(false);
+function SincePanel({ panelKey, days, columns, rowsOf, productId, productName, warehouseId, on, visible, onHide }) {
+  const [from, setFrom] = usePanelState(() => daysBefore(days), on);
+  const [warehouseOnly, setWarehouseOnly] = usePanelState(() => false, on);
   const onlyWarehouse = warehouseOnly && warehouseId != null;
   return <Panel panelKey={panelKey} productName={productName} visible={visible} onHide={onHide}
     url={PANEL_URLS[panelKey]({ productId, from, warehouseId: onlyWarehouse ? warehouseId : null })}
@@ -147,10 +144,10 @@ function AlternativesPanel({ productId, productName, invoiceId, invoiceVersion, 
 const DEMAND_DAYS = 10;
 
 /** What was sold and asked for of the product in a period (by default the last days), in all warehouses or one. */
-function DemandPanel({ productId, productName, warehouseId, visible, onHide }) {
-  const [from, setFrom] = useState(() => daysBefore(DEMAND_DAYS));
-  const [to, setTo] = useState(() => daysBefore(0));
-  const [warehouseOnly, setWarehouseOnly] = useState(false);
+function DemandPanel({ productId, productName, warehouseId, on, visible, onHide }) {
+  const [from, setFrom] = usePanelState(() => daysBefore(DEMAND_DAYS), on);
+  const [to, setTo] = usePanelState(() => daysBefore(0), on);
+  const [warehouseOnly, setWarehouseOnly] = usePanelState(() => false, on);
   const onlyWarehouse = warehouseOnly && warehouseId != null;
   return <Panel panelKey="demand" productName={productName} visible={visible} onHide={onHide}
     url={PANEL_URLS.demand({ productId, from, to, warehouseId: onlyWarehouse ? warehouseId : null })}
@@ -186,7 +183,7 @@ export function ProductPanels({
   productId, productName, invoiceId, invoiceVersion, warehouseId, shown, setShown, allowed,
 }) {
   const props = (key) => ({
-    productId, productName, visible: allowed(key) && shown[key] && productId != null,
+    productId, productName, on: shown[key], visible: allowed(key) && shown[key] && productId != null,
     onHide: () => setShown(key, false),
   });
   return <>

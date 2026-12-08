@@ -3,15 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dateTimeText, periodProblem } from './panels.js';
 import {
-  customerSaleRows, demandRows, incomingRows, latestSixAm, noteOf, SALES_PANEL_URLS, salesDetailsRows,
-  shownSalesPanelsFrom,
+  customerSaleRows, demandRows, incomingRows, latestSixAm, nextSixAm, noteOf, SALES_PANEL_URLS, salesDetailsRows,
+  SALES_DEFAULT_SHOWN,
 } from './salesPanels.js';
 
-test('only the details panel is on until the user chooses; the stored choice is read over the defaults', () => {
-  assert.deepEqual(shownSalesPanelsFrom(null), { details: true, customerSales: false, demand: false, incoming: false });
-  assert.deepEqual(shownSalesPanelsFrom('{"details":false,"incoming":true,"other":true}'),
-    { details: false, customerSales: false, demand: false, incoming: true });
-  assert.deepEqual(shownSalesPanelsFrom('spoiled'), shownSalesPanelsFrom(null));
+test('only the details panel is on when the page opens', () => {
+  assert.deepEqual(SALES_DEFAULT_SHOWN, { details: true, customerSales: false, demand: false, incoming: false });
 });
 
 test('the latest 06:00 is today\'s from 06:00 on, yesterday\'s before', () => {
@@ -19,6 +16,9 @@ test('the latest 06:00 is today\'s from 06:00 on, yesterday\'s before', () => {
   assert.equal(latestSixAm(new Date(2026, 11, 8, 6, 0)), '2026-12-08T06:00');
   assert.equal(latestSixAm(new Date(2026, 11, 8, 5, 59)), '2026-12-07T06:00');
   assert.equal(latestSixAm(new Date(2026, 0, 1, 2, 0)), '2025-12-31T06:00');
+  assert.equal(nextSixAm(new Date(2026, 11, 8, 15, 30)), '2026-12-09T06:00');
+  assert.equal(nextSixAm(new Date(2026, 11, 8, 5, 59)), '2026-12-08T06:00');
+  assert.equal(nextSixAm(new Date(2026, 11, 31, 23, 0)), '2027-01-01T06:00');
   assert.equal(dateTimeText(new Date(2026, 1, 3, 9, 5)), '2026-02-03T09:05');
   assert.equal(periodProblem('2026-12-08T06:00', '2026-12-08T05:59'), 'بداية الفترة بعد نهايتها');
 });
