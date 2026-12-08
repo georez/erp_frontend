@@ -121,7 +121,7 @@ export const MENU_MODULES = [
       pageLink('ربط أكواد الموردين', 'supplier-codes', ['GET /api/supplier-codes']),
       reportLink('أكواد موردين غير مربوطة', 'unmatchedSupplierProductsReport'),
       pageLink('مهام الشراء وإعداداتها', 'reorder-jobs', ['GET /api/reorder']),
-      reportLink('الحد الأدنى والأقصى للأصناف', 'productStockLevelsReport'),
+      reportLink('تقرير زيادات الاصناف', 'overstockReport'),
       reportLink('بيانات شراء الأصناف', 'productPurchasingReport'),
       pageLink('قواعد الشراء', 'purchase-rules', ['GET /api/purchase-rules']),
       pageLink('اقتراح الشراء', 'purchase-suggestion', ['POST /api/purchase-suggestions/calculate']),
