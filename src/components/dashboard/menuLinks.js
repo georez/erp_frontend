@@ -97,6 +97,7 @@ export const MENU_MODULES = [
       reportLink('تقرير المخازن', 'warehousesReport'),
       formLink('ادخال خصومات الشرائح', 'warehouse_tier_discounts'),
       reportLink('تقرير خصومات الشرائح', 'warehouseTierDiscountsReport'),
+      reportLink('تقرير الاصناف مفصله', 'invoiceBatchLinesReport'),
     ],
   },
   {
