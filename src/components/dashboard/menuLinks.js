@@ -141,6 +141,7 @@ export const MENU_MODULES = [
       reportLink('اصناف مرتجعات المبيعات', 'salesReturnItemsReport'),
       reportLink('اصناف المبيعات و مردودات المبيعات لعميل في مده', 'customerSalesAndReturnItemsReport'),
       reportLink('ربحية فواتير المبيعات بعد مرتجعاتها', 'salesInvoiceProfitReport'),
+      reportLink('نسبة ربح الشرائح', 'customerTierProfitReport'),
       reportLink('اصناف المبيعات', 'salesItemsReport'),
     ],
   },
