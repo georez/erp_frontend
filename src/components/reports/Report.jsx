@@ -6,8 +6,8 @@ import { AuthContext } from '@/components/AuthProvider';
 import { useOpenLink } from '@/utils/useOpenLink';
 import { useUpdateOpenForms } from '@/utils/useUpdateSearchParams';
 import {
-  paramOrderProblem, parseJsonObject, parseReportSort, selectReportParams, selectReportSort, transformFields,
-  validateReportParams, validateReportQuery,
+  hasUrlParams, paramDefaults, paramOrderProblem, parseJsonObject, parseReportSort, selectReportParams,
+  selectReportSort, transformFields, validateReportParams, validateReportQuery,
 } from '@/utils/reportutils';
 import { executeReport, fetchReportMetadata } from './reportApi';
 import { gridColumnDefs, mergeColumnVisibility, mergeFrozenColumns, toGridColumns } from './reportGrid';
@@ -127,6 +127,10 @@ export default function Report({ formId, formTitle, reportName, execute, request
   // The sort being edited: it starts from the URL, and becomes the report's when Run writes it back
   const [sortLocal, setSortLocal] = useState(() => parseReportSort(sort));
 
+  // The params and the query being edited: they start from the URL, and become the report's when Run writes them back
+  const [paramValues, setParamValues] = useState(() => parseJsonObject(params, {}));
+  const [queryLocal, setQueryLocal] = useState(() => parseJsonObject(query, INITIAL_QUERY));
+
   const { metadata, fields, reportColumns, loading: metadataLoading, loadError } = useReportMetadata(reportName,
     (loaded, gridColumns) => {
       // The user's column choices are kept where the columns still exist
@@ -134,16 +138,15 @@ export default function Report({ formId, formTitle, reportName, execute, request
       setFrozenColumns((previous) => mergeFrozenColumns(previous, gridColumns));
       // And the sort, where its columns may still be sorted by
       setSortLocal((previous) => selectReportSort(previous, loaded.columns, loaded.fixedOrder));
+      if (!hasUrlParams(params)) {
+        setParamValues((previous) => ({ ...paramDefaults(loaded.params), ...previous }));
+      }
       // A report without params has nothing on the first tab: start on the query builder instead
       if (loaded.params.length === 0) {
         setTabValue((current) => (current === TABS.QUERY_1 ? TABS.QUERY_2 : current));
       }
     });
   const paramFields = useMemo(() => metadata?.params ?? [], [metadata]);
-
-  // The params and the query being edited: they start from the URL, and become the report's when Run writes them back
-  const [paramValues, setParamValues] = useState(() => parseJsonObject(params, {}));
-  const [queryLocal, setQueryLocal] = useState(() => parseJsonObject(query, INITIAL_QUERY));
   // Each param's validity (shown by FormFields), and whether Run was clicked with invalid params (and why, when the
   // fields alone can't say: a period ending before it starts)
   const [paramValidity, setParamValidity] = useState({});
@@ -156,7 +159,13 @@ export default function Report({ formId, formTitle, reportName, execute, request
   const [editedFrom, setEditedFrom] = useState({ params, query, sort });
   if (params !== editedFrom.params || query !== editedFrom.query || sort !== editedFrom.sort) {
     setEditedFrom({ params, query, sort });
-    setParamValues(parseJsonObject(params, {}));
+    if (hasUrlParams(params)) {
+      setParamValues(parseJsonObject(params, {}));
+    } else if (metadata) {
+      setParamValues(paramDefaults(metadata.params));
+    } else {
+      setParamValues({});
+    }
     setQueryLocal(parseJsonObject(query, INITIAL_QUERY));
     setSortLocal(metadata ? selectReportSort(parseReportSort(sort), metadata.columns, metadata.fixedOrder)
       : parseReportSort(sort));

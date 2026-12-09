@@ -418,6 +418,24 @@ export function selectReportParams(paramFields, values) {
   }));
 }
 
+export function paramDefaults(paramFields) {
+  const defaults = {};
+  for (const field of paramFields ?? []) {
+    if (field.defaultValue !== null && field.defaultValue !== undefined) {
+      if (field.validationType === 'boolean') {
+        defaults[field.fieldName] = field.defaultValue === 'true';
+      } else {
+        defaults[field.fieldName] = field.defaultValue;
+      }
+    }
+  }
+  return defaults;
+}
+
+export function hasUrlParams(params) {
+  return typeof params === 'string' && params.trim() !== '';
+}
+
 /**
  * Checks the params 1 values with the same rules as the CRUD forms (FormFields shows the result), and that no date is
  * before the date it may not be before (paramOrderProblem says why).
