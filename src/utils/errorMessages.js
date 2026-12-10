@@ -24,6 +24,7 @@ export const ERROR_MESSAGES = Object.freeze({
   FIELD_VALUE_TAKEN: 'القيمة المدخلة في "{field}" موجودة في سجل آخر',
   FIELD_TOO_LONG: 'النص في الحقل "{field}" أطول من المسموح (الحد الأقصى {maxLength} حرف)',
   FIELD_INVALID_CHOICE: 'اختيار غير صحيح في الحقل "{field}"',
+  CREDIT_LIMIT_CHANGE_NOT_ALLOWED: 'ليس لديك صلاحية تحديد حد الائتمان أو تغييره',
   FAX_COLUMN_REPEATED:
     'العمود {column} محدد للحقلين "{otherField}" و"{field}"؛ لكل حقل في الفاكس عمود مختلف (الحقل الفارغ يأخذ عموده الافتراضي)',
   INVALID_ID: 'رقم سجل غير صحيح: {id}',
@@ -230,6 +231,11 @@ export const ERROR_MESSAGES = Object.freeze({
   PURCHASE_RETURN_BONUS_LINE_PARTLY:
     '"{productName}" جاء في الفاتورة ببونص: يُرتجع كله ({units} وحدة) في مرتجع واحد أو لا يُرتجع، وفي المرتجع منه {returning}',
   BATCH_NOT_FOUND: 'التشغيلة "{batchNumber}" غير موجودة',
+  CUSTOMER_STOPPED: 'العميل "{customerName}" موقوف التعامل: لا تُعمل له فواتير بيع',
+  SUPPLIER_STOPPED: 'المورد "{supplierName}" موقوف التعامل: لا تُعمل له فواتير شراء',
+  PRODUCT_PURCHASE_FORBIDDEN: 'الصنف "{productName}" ممنوع الشراء',
+  PRODUCT_SALE_FORBIDDEN: 'الصنف "{productName}" ممنوع البيع',
+  BATCH_RECALLED: 'التشغيلة "{batchNumber}" من الصنف "{productName}" مسحوبة بالمنشور رقم {circularNumber} بتاريخ {circularDate}',
   // sales invoices (SalesInvoiceService)
   CUSTOMER_REQUIRED: 'حدّد العميل',
   CUSTOMER_NOT_FOUND: 'العميل رقم {customerId} غير موجود',
@@ -237,7 +243,7 @@ export const ERROR_MESSAGES = Object.freeze({
   SALES_INVOICE_POSTED: 'فاتورة المبيعات رقم {invoiceId} مُرحَّلة ولا يمكن تعديلها؛ صحّحها بمرتجع مبيعات',
   SALES_INVOICE_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في الفاتورة',
   SALES_INVOICE_BATCHES_NOT_STARTED: 'انتقل إلى إدخال التشغيلات في الفاتورة رقم {invoiceId} أولاً',
-  SALES_INVOICE_BATCHES_STARTED: 'لا تتغير أصناف الفاتورة رقم {invoiceId} بعد بدء إدخال التشغيلات',
+  SALES_INVOICE_BATCHES_STARTED: 'انتقلت الفاتورة رقم {invoiceId} إلى مرحلة التشغيلات، فلا تتغير أصنافها؛ للتعديل اضغط "رجوع إلى الأصناف"',
   SALES_INVOICE_BATCH_NOT_FOUND: 'التشغيلة رقم {batchId} غير موجودة في الفاتورة',
   SALES_INVOICE_HAS_LINES: 'لا يمكن تغيير العميل أو المخزن بعد إدخال أصناف الفاتورة رقم {invoiceId}؛ احذف الأصناف أولاً',
   SALES_TIER_DISCOUNT_MISSING: 'لا يوجد خصم للشريحة "{tierName}" في "{warehouseName}"',
@@ -362,6 +368,9 @@ export const ERROR_MESSAGES = Object.freeze({
   MIGRATION_STOCK_LEVELS_JOB_ON:
     'مهمة الحد الأدنى والأقصى تعمل كل ليلة، فتستبدل الحدود المستوردة بحدود محسوبة من المبيعات: ألغِ تشغيلها الليلي من صفحة مهام الشراء وإعداداتها أولاً',
   MIGRATION_OPENING_BALANCES_ZERO: 'رصيد حساب أرصدة افتتاحية صفر: لا شيء يُسوّى',
+  MIGRATION_STOP_REASON_NOT_STOPPED: 'الصف {row}، العمود {column} ({field}): سبب الإيقاف للموقوف التعامل فقط',
+  MIGRATION_RECALL_EXISTS: 'الصف {row}: التشغيلة "{batchNumber}" من الصنف "{productName}" مسحوبة من قبل',
+  MIGRATION_RECALL_REPEATED: 'الصف {row}: نفس الصنف ورقم التشغيلة في الصف {firstRow}',
 });
 
 const PLACEHOLDER = /\{(\w+)\}/g;

@@ -89,7 +89,8 @@ function LabelledRows({ rows }) {
 }
 
 /**
- * A table of rows (objects) under its columns ({ key, label }), each row's label first.
+ * A table of rows (objects) under its columns ({ key, label, hint? }: the hint shown on hovering the header), each
+ * row's label first.
  *
  * @param colorOf (row, key) => a cell's background, or nothing
  */
@@ -98,7 +99,8 @@ function GridTable({ columns, rows, colorOf = () => undefined }) {
     <TableHead>
       <TableRow>
         <TableCell sx={CELL} />
-        {columns.map((column) => <TableCell key={column.key} sx={{ ...CELL, whiteSpace: 'nowrap' }}>
+        {columns.map((column) => <TableCell key={column.key} sx={{ ...CELL, whiteSpace: 'nowrap' }}
+          title={column.hint}>
           {column.label}
         </TableCell>)}
       </TableRow>
@@ -122,9 +124,12 @@ const DISCOUNT_COLUMNS = [
   { key: 'quantity', label: 'الكمية' },
 ];
 
+// What free stock is (the backend's FreeStock)
+const FREE_STOCK_HINT = 'الكمية من التشغيلات غير منتهية الصلاحية وغير المسحوبة بمنشور، ناقص ما تحجزه فواتير المبيعات غير المرحَّلة';
+
 const STOCK_COLUMNS = [
   { key: 'onHand', label: 'الرصيد' },
-  { key: 'free', label: 'المتاح' },
+  { key: 'free', label: 'المتاح', hint: FREE_STOCK_HINT },
   { key: 'min', label: 'الحد الأدنى' },
   { key: 'max', label: 'الحد الأقصى' },
   { key: 'cost', label: 'خصم التكلفة' },
@@ -149,7 +154,7 @@ function Details({ details, hasSupplier }) {
     <Section title="خصومات الشراء (الكمية شاملة البونص)">
       <GridTable columns={DISCOUNT_COLUMNS} rows={discountRows(details)} />
     </Section>
-    <Section title="الرصيد (المتاح: غير منتهي الصلاحية وغير محجوز)">
+    <Section title="الرصيد (المتاح: غير منتهي الصلاحية وغير مسحوب بمنشور وغير محجوز)">
       <GridTable columns={STOCK_COLUMNS} rows={stockRows(details)}
         colorOf={(row, key) => (row.isWarehouse && key === 'cost' ? COST_COLOR : undefined)} />
     </Section>

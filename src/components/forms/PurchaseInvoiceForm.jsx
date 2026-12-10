@@ -6,7 +6,7 @@ import { Big } from 'bigdecimal.js';
 import { useMemo, useRef } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
 import { formatAmount, formatDifference, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
-import { useOptions } from './document/comboboxOptions';
+import { useOptions, withoutFlagged } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
 import {
   DescriptionField, DocumentTitle, documentStatus, HeaderCombobox, HeaderRow,
@@ -286,6 +286,9 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   const batchProductOptions = useMemo(() => products.options.filter(
     (option) => lines.some((line) => line.productId === option.value)), [products.options, lines]);
   const lineOfProduct = (productId) => lines.find((line) => line.productId === productId);
+  // A stopped supplier and a product forbidden to buy aren't offered: the one already chosen stays
+  const supplierChoices = withoutFlagged(suppliers.options, 'stopped', header.supplierId);
+  const productChoices = withoutFlagged(products.options, 'purchaseForbidden', lineRow.entry.productId);
   // Only a taxed product (a food supplement) comes with a bonus: the field shows for it alone. An exempt product's
   // discount is plain (no bonus or VAT in it)
   const chosenProduct = products.options.find((option) => option.value === lineRow.entry.productId);
@@ -450,7 +453,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
   return <DocumentWindow>
     <HeaderRow wrap>
       <DocumentTitle title={invoice ? `فاتورة مشتريات رقم ${invoice.id}` : 'فاتورة مشتريات جديدة'} status={status} />
-      <HeaderCombobox id={`${formId}-supplier`} label="المورد" basis={220} options={suppliers.options}
+      <HeaderCombobox id={`${formId}-supplier`} label="المورد" basis={220} options={supplierChoices}
         value={header.supplierId} disabled={!editable} placeholder="اختر المورد…"
         onChange={(supplierId) => doc.changeHeader({ supplierId })} />
       <HeaderCombobox id={`${formId}-warehouse`} label="المخزن" basis={170} options={warehouses.options}
@@ -487,7 +490,7 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
     {/* Phase 1, the products: one at a time; Enter moves to the next field */}
     {editable && <EntryRow
       fieldRefs={[productRef, quantityRef, ...(takesBonus ? [bonusRef] : []), discountRef, okRef]}>
-      <ProductField productRef={productRef} options={products.options} value={lineRow.entry.productId}
+      <ProductField productRef={productRef} options={productChoices} value={lineRow.entry.productId}
         onChange={lineRow.setField('productId')} error={lineRow.errors.productId} />
       <EntryField label="الكمية" kind="numeric" value={lineRow.entry.quantity} onChange={lineRow.setField('quantity')}
         inputRef={quantityRef} error={lineRow.errors.quantity} />
