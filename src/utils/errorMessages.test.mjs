@@ -21,6 +21,7 @@ const BACKEND_CODES = {
   FIELD_VALUE_TAKEN: ['field'],
   PRODUCT_FIELD_FIXED: ['productName', 'field'],
   FIELD_INVALID_CHOICE: ['field'],
+  CREDIT_LIMIT_CHANGE_NOT_ALLOWED: [],
   FAX_COLUMN_REPEATED: ['column', 'otherField', 'field'],
   INVALID_ID: ['id'],
   RECORD_NOT_FOUND: ['id'],
@@ -190,6 +191,11 @@ const BACKEND_CODES = {
   PURCHASE_RETURN_BONUS_LINE_PARTLY: ['productName', 'units', 'returning'],
   PURCHASE_RETURN_EXCEEDS_STOCK: ['productName', 'batchNumber', 'available'],
   BATCH_NOT_FOUND: ['batchNumber'],
+  CUSTOMER_STOPPED: ['customerName'],
+  SUPPLIER_STOPPED: ['supplierName'],
+  PRODUCT_PURCHASE_FORBIDDEN: ['productName'],
+  PRODUCT_SALE_FORBIDDEN: ['productName'],
+  BATCH_RECALLED: ['productName', 'batchNumber', 'circularNumber', 'circularDate'],
   CUSTOMER_REQUIRED: [],
   CUSTOMER_NOT_FOUND: ['customerId'],
   SALES_INVOICE_NOT_FOUND: ['invoiceId'],
@@ -294,6 +300,9 @@ const BACKEND_CODES = {
   MIGRATION_LEVEL_REPEATED: ['row', 'firstRow'],
   MIGRATION_STOCK_LEVELS_JOB_ON: [],
   MIGRATION_OPENING_BALANCES_ZERO: [],
+  MIGRATION_STOP_REASON_NOT_STOPPED: ['row', 'column', 'field'],
+  MIGRATION_RECALL_EXISTS: ['row', 'productName', 'batchNumber'],
+  MIGRATION_RECALL_REPEATED: ['row', 'firstRow'],
 };
 
 test('every backend code has a message, and no other code does', () => {

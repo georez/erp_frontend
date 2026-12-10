@@ -59,6 +59,8 @@ export const MENU_MODULES = [
       reportLink('تقرير تصنيف العملاء', 'customerCategoriesReport'),
       formLink('ادخال شرائح العملاء', 'customer_tiers'),
       reportLink('تقرير شرائح العملاء', 'customerTiersReport'),
+      formLink('ادخال أسباب إيقاف التعامل مع العملاء', 'customer_stop_reasons'),
+      reportLink('تقرير أسباب إيقاف التعامل مع العملاء', 'customerStopReasonsReport'),
       reportLink('تقرير العملاء', 'customersReport'),
       formLink('ادخال المحافظات', 'governorates'),
       reportLink('تقرير المحافظات', 'governoratesReport'),
@@ -78,6 +80,8 @@ export const MENU_MODULES = [
       formLink('ادخال الموردين', 'suppliers'),
       formLink('ادخال تصنيف الموردين', 'supplier_categories'),
       reportLink('تقرير تصنيف الموردين', 'supplierCategoriesReport'),
+      formLink('ادخال أسباب إيقاف التعامل مع الموردين', 'supplier_stop_reasons'),
+      reportLink('تقرير أسباب إيقاف التعامل مع الموردين', 'supplierStopReasonsReport'),
       reportLink('تقرير الموردين', 'suppliersReport'),
       reportPageLink('كشف حساب مورد', 'supplier-statement', 'supplierStatementReport'),
       reportPageLink('أرصدة الموردين', 'supplier-balances', 'supplierBalancesReport'),
@@ -98,6 +102,9 @@ export const MENU_MODULES = [
       formLink('ادخال خصومات الشرائح', 'warehouse_tier_discounts'),
       reportLink('تقرير خصومات الشرائح', 'warehouseTierDiscountsReport'),
       reportLink('تقرير الاصناف مفصله', 'invoiceBatchLinesReport'),
+      formLink('ادخال التشغيلات المسحوبة', 'recalled_batches'),
+      reportLink('تقرير التشغيلات المسحوبة', 'recalledBatchesReport'),
+      reportLink('تقرير التشغيلات المسحوبة في المخزون', 'recalledBatchesInStockReport'),
     ],
   },
   {
@@ -169,7 +176,8 @@ export const MENU_MODULES = [
     title: 'الإعدادات',
     links: [
       // Not by GET /api/settings: every role that prints reads the settings, and only who may change them sees the page
-      pageLink('الإعدادات', 'settings', ['PUT /api/settings', 'PUT /api/settings/logo', 'DELETE /api/settings/logo']),
+      pageLink('الإعدادات', 'settings', ['PUT /api/settings', 'PUT /api/settings/logo', 'DELETE /api/settings/logo',
+        'PUT /api/settings/sales-drafts']),
       pageLink('المستخدمون', 'users', ['GET /api/users']),
       pageLink('الأدوار', 'roles', ['GET /api/roles']),
       reportLink('سجل الدخول', 'loginEventsReport'),

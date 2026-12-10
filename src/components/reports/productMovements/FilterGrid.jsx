@@ -108,6 +108,15 @@ function columnDef(column, openLink) {
       filter: 'agTextColumnFilter',
       filterValueGetter: ({ data }) => dateText(data[column.name], shown),
     });
+  } else if (column.inputType === 'yesNo') {
+    // A flag: نعم when it's set, nothing otherwise
+    const yesNo = (value) => (value === true ? 'نعم' : '');
+    Object.assign(def, {
+      cellDataType: false,
+      valueFormatter: ({ value }) => yesNo(value),
+      filter: 'agTextColumnFilter',
+      filterValueGetter: ({ data }) => yesNo(data[column.name]),
+    });
   } else {
     Object.assign(def, { cellDataType: false, filter: 'agTextColumnFilter' });
   }
@@ -123,6 +132,7 @@ function columnDef(column, openLink) {
  *
  * @param {Array<object>} props.rows
  * @param {Array<{name: string, label?: string, inputType?: string, format?: string, link?: object}>} props.columns
+ *   inputType: number, date, datetime-local, yesNo (a flag) or none (text)
  *   the columns in order, shaped like the report metadata's
  * @param {function(Array<object>): object} [props.totalRow]  the total row of the rows shown
  * @param {Array<object>} [props.pinnedTopRows]

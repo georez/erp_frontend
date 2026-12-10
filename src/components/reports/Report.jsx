@@ -278,6 +278,10 @@ export default function Report({ formId, formTitle, reportName, execute, request
         {reportLoading ? <CircularProgress size={18} color="inherit" /> : 'تنفيذ'}
       </Button>
     </Stack>
+    {/* What the report's figures mean (its report.json note), e.g. what free stock is */}
+    {metadata?.note && <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1, flexShrink: 0 }}>
+      {metadata.note}
+    </Typography>}
 
     {loadError && <Alert severity="error" sx={{ mx: 1, mb: 1, flexShrink: 0 }}>{loadError}</Alert>}
     {paramsProblem && <Alert severity="error" onClose={() => setParamsProblem('')} sx={{ mx: 1, mb: 1, flexShrink: 0 }}>

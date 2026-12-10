@@ -21,8 +21,8 @@ const WAREHOUSE_COLUMNS = [
 ];
 
 /**
- * The stock now, per batch in each warehouse: reserved is what the drafts named of the batch; its serialized pieces
- * listed.
+ * The stock now, per batch in each warehouse: reserved is what the drafts named of the batch, and an expired or recalled
+ * batch has none free; its serialized pieces listed.
  */
 const BATCH_COLUMNS = [
   { name: 'warehouse_name', label: 'المخزن' },
@@ -31,6 +31,7 @@ const BATCH_COLUMNS = [
   { name: 'quantity', label: 'الكمية', inputType: 'number' },
   { name: 'reserved_quantity', label: 'محجوز منها بالاسم', inputType: 'number' },
   { name: 'free_quantity', label: 'متاح منها', inputType: 'number' },
+  { name: 'is_recalled', label: 'مسحوبة بمنشور', inputType: 'yesNo' },
   { name: 'serialized_quantity', label: 'منها بسيريال', inputType: 'number' },
   { name: 'value', label: 'القيمة بالتكلفة', inputType: 'number', format: 'amount' },
   { name: 'public_value', label: 'القيمة بسعر الجمهور', inputType: 'number', format: 'amount' },
@@ -43,6 +44,7 @@ const SERIAL_COLUMNS = [
   { name: 'expiry_date', label: 'تاريخ الصلاحية', inputType: 'date' },
   { name: 'serial_number', label: 'السيريال' },
   { name: 'reserved_quantity', label: 'محجوز', inputType: 'number' },
+  { name: 'is_recalled', label: 'مسحوبة بمنشور', inputType: 'yesNo' },
 ];
 
 // Up to this many serials the table is as tall as its rows; more, and it keeps this height and scrolls

@@ -10,7 +10,7 @@ import { parsePercent } from '@/utils/decimals';
 import { fetchJson } from '@/utils/fetchJson';
 import { SALES_CHANGE_DISCOUNTS, SALES_POST_WITHOUT_BATCHES, usePermissions } from '@/utils/usePermissions';
 import { formatAmount, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
-import { useOptions } from './document/comboboxOptions';
+import { useOptions, withoutFlagged } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
 import {
   DescriptionField, DocumentTitle, documentStatus, HeaderCombobox, HeaderRow,
@@ -39,8 +39,8 @@ import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
  *    OK creates the draft; once it has lines, the customer and the warehouse stay (its lines were priced and reserved
  *    for them).
  * 2. Its products: the entry row sends a product and the quantity the customer asked for. The backend sells as much
- *    of it as is free (unexpired stock less what other drafts hold), 0 when none is, and records what was asked for:
- *    the shortfall is demand for the shortages report. The discount, VAT included (خصم ثم خصم: a unit's VAT comes
+ *    of it as is free (stock neither expired nor recalled, less what other drafts hold), 0 when none is, and records
+ *    what was asked for: the shortfall is demand for the shortages report. The discount, VAT included (خصم ثم خصم: a unit's VAT comes
  *    from the product's minimum discount), is worked out by the backend (the product's average cost with that VAT as a
  *    discount, less the customer's tier's) and recorded; a user who may change discounts may type another. A
  *    discount under the product's minimum is asked about first. A draft reserves what its lines sold: the quantity
@@ -241,6 +241,8 @@ const soldColumn = {
 
 const availableColumn = {
   field: 'available', headerName: 'المتاح', flex: 1, minWidth: 80,
+  headerTooltip: 'رصيد المخزن من التشغيلات غير منتهية الصلاحية وغير المسحوبة بمنشور، ناقص ما تحجزه فواتير المبيعات'
+    + ' غير المرحَّلة الأخرى',
   valueFormatter: ({ value }) => formatAmount(value),
   cellStyle: ({ data }) => ({ ...NUMBER_CELL, ...(isShort(data) && { color: LOSS_COLOR, fontWeight: 700 }) }),
 };
@@ -333,6 +335,9 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
     (option) => lines.some((line) => line.productId === option.value && isNonZero(line.quantity))),
   [products.options, lines]);
   const lineOfProduct = (productId) => lines.find((line) => line.productId === productId);
+  // A stopped customer and a product forbidden to sell aren't offered: the one already chosen stays
+  const customerChoices = withoutFlagged(customers.options, 'stopped', header.customerId);
+  const productChoices = withoutFlagged(products.options, 'saleForbidden', lineRow.entry.productId);
   const mayChangeDiscounts = permissions.has(SALES_CHANGE_DISCOUNTS);
   const batchOrderLabel = BATCH_ORDER_LABELS[settings?.salesBatchOrder] ?? BATCH_ORDER_LABELS.FEFO;
 
@@ -566,7 +571,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   return <DocumentWindow>
     <HeaderRow wrap>
       <DocumentTitle title={invoice ? `فاتورة مبيعات رقم ${invoice.id}` : 'فاتورة مبيعات جديدة'} status={status} />
-      <HeaderCombobox id={`${formId}-customer`} label="العميل" basis={220} options={customers.options}
+      <HeaderCombobox id={`${formId}-customer`} label="العميل" basis={220} options={customerChoices}
         value={header.customerId} disabled={!editable || hasLines} placeholder="اختر العميل…"
         onChange={(customerId) => doc.changeHeader({ customerId })} />
       <HeaderCombobox id={`${formId}-warehouse`} label="المخزن" basis={170} options={warehouses.options}
@@ -614,7 +619,7 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
 
     {/* Phase 1, the products: one at a time; Enter moves to the next field */}
     {entersProducts && <EntryRow fieldRefs={[productRef, quantityRef, discountRef, okRef]}>
-      <ProductField productRef={productRef} options={products.options} value={lineRow.entry.productId}
+      <ProductField productRef={productRef} options={productChoices} value={lineRow.entry.productId}
         onChange={lineRow.setField('productId', ['requestedQuantity'])}
         error={lineRow.errors.productId ?? pricingError?.message} />
       <EntryField label="الكمية المطلوبة" kind="numeric" value={lineRow.entry.requestedQuantity}

@@ -29,4 +29,13 @@ export function useOptions(linkEntity) {
   return { options: data, error, labelOf: (value) => labelOf(data, value) };
 }
 
+/**
+ * The options a picker offers: all but those flagged (a stopped customer or supplier: stopped; a product forbidden to
+ * buy or to sell: purchaseForbidden, saleForbidden), the one already chosen (kept) staying so it still shows. The full
+ * list still names the records (labelOf) and finds scanned barcodes, the backend refusing a flagged one with its reason.
+ */
+export function withoutFlagged(options, flag, kept) {
+  return options.filter((option) => !option[flag] || option.value === kept);
+}
+
 const labelOf = (options, value) => options.find((option) => option.value === value)?.label ?? null;
