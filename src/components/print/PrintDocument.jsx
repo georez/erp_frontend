@@ -1,13 +1,14 @@
 'use client';
 
 import useSWR from 'swr';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
 import { Big, RoundingMode } from 'bigdecimal.js';
 import { formatAmount, formatDecimal } from '@/utils/decimals';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
+const WATERMARK_URL = '/api/settings/watermark';
 
 /**
  * A quantity or a percent as printed (decimal text from the backend): exactly, with every decimal it has and none it
@@ -38,6 +39,33 @@ export function Balance({ value }) {
   return <><Amount value={rounded.abs().toPlainString()} />{side}</>;
 }
 
+/**
+ * What a printout's parts still load before the print dialog opens (a signature's full name): PrintDocument counts
+ * them. A ref, not state: a part's effect holds it before PrintDocument's own effect (a child's run first) decides to
+ * print, in the same commit; a release renders PrintDocument again, to print once nothing is held.
+ */
+const PrintHolds = createContext(null);
+
+/** Holds the print dialog back while holding is true (a part of the printout still loading). */
+export function useHoldPrint(holding) {
+  const holds = useContext(PrintHolds);
+  useEffect(() => {
+    if (!holding || !holds) {
+      return undefined;
+    }
+    holds.hold();
+    return () => holds.release();
+  }, [holding, holds]);
+}
+
+/** A username as printed: the user's full name (the users page), or the username when they have none. */
+function useDisplayName(username) {
+  const url = username ? `/api/user-names?${new URLSearchParams({ usernames: username })}` : null;
+  const { data, error } = useSWR(url, fetchJson, { revalidateOnFocus: false });
+  useHoldPrint(url != null && data === undefined && error === undefined);
+  return data?.[username] ?? username;
+}
+
 /** The text as a CSS string's content, between double quotes; "<" escaped too, so it can't end the <style> element. */
 const cssString = (text) => String(text).replace(/[\\"]/g, '\\$&').replace(/</g, '\\3c ').replace(/[\r\n]+/g, ' ');
 
@@ -45,17 +73,19 @@ const cssString = (text) => String(text).replace(/[\\"]/g, '\\$&').replace(/</g,
  * The end of a printout: a signature (the recipient's by default), room for the company's stamp, and who prepared it.
  *
  * @param preparedLabel "أعدها" for a فاتورة, "أعده" for a سند or a مرتجع
+ * @param preparedBy    the username of who posted it (or created it, a draft): printed as their full name
  * @param signedBy      whose signature: "المستلم" unless said otherwise; a list for several, one under the other (a
  *                      transfer's two warehouse keepers)
  */
 export function Signatures({ preparedLabel, preparedBy, signedBy = 'المستلم' }) {
   const signers = Array.isArray(signedBy) ? signedBy : [signedBy];
+  const preparedName = useDisplayName(preparedBy);
   return <div className="signatures">
     <div className="signature">
       {signers.map((signer) => <div key={signer}>توقيع {signer}: ....................</div>)}
     </div>
     <div className="stamp" aria-hidden="true" />
-    <div className="signature">{preparedLabel}: {preparedBy}</div>
+    <div className="signature">{preparedLabel}: {preparedName}</div>
   </div>;
 }
 
@@ -71,7 +101,8 @@ function Labelled({ label, number }) {
  * A printed document on A5 paper (app/(print)/print.css): the company's details and logo (the settings page), the
  * document's title and number, the customer or supplier, the document's details, then its own content (children).
  * Every page ends with the document's title and number, the customer's or supplier's name, and "صفحة X من Y". A draft
- * is marked مسودة across every page, a reversed document معكوس.
+ * is marked مسودة across every page, a reversed document معكوس. The company's watermark image, when it has one, is faint in
+ * the middle of every page, and its note (both from the settings page) comes after the document.
  *
  * The print dialog opens by itself once the document, the company's details and the logo have loaded; ?print=no in
  * the address stops it (to look at the page first). Closing the dialog leaves the page, with a button to print again.
@@ -88,9 +119,21 @@ function Labelled({ label, number }) {
 export default function PrintDocument({ title, number, mark, party, details = [], error, children }) {
   const { data: company, error: companyError } = useSWR(SETTINGS_URL, fetchJson, { revalidateOnFocus: false });
   const [logoSettled, setLogoSettled] = useState(false);
+  const [watermarkSettled, setWatermarkSettled] = useState(false);
   const printed = useRef(false);
+  const heldRef = useRef(0);
+  const [releases, setReleases] = useState(0);
+  const holds = useMemo(() => ({
+    hold: () => {
+      heldRef.current += 1;
+    },
+    release: () => {
+      heldRef.current -= 1;
+      setReleases((count) => count + 1);
+    },
+  }), []);
   const loaded = number != null && company != null;
-  const readyToPrint = loaded && (!company.hasLogo || logoSettled);
+  const readyToPrint = loaded && (!company.hasLogo || logoSettled) && (!company.hasWatermark || watermarkSettled);
 
   // The tab's title, which is also the name "Save as PDF" offers
   useEffect(() => {
@@ -100,13 +143,14 @@ export default function PrintDocument({ title, number, mark, party, details = []
   }, [title, number]);
 
   useEffect(() => {
-    if (!readyToPrint || printed.current || new URLSearchParams(window.location.search).get('print') === 'no') {
+    if (!readyToPrint || heldRef.current > 0 || printed.current
+      || new URLSearchParams(window.location.search).get('print') === 'no') {
       return;
     }
     printed.current = true;
     // After the font has loaded, or the first pages would be laid out in another font
     document.fonts.ready.then(() => window.print());
-  }, [readyToPrint]);
+  }, [readyToPrint, releases]);
 
   const loadError = error ?? companyError;
   if (loadError) {
@@ -119,7 +163,7 @@ export default function PrintDocument({ title, number, mark, party, details = []
   const contact = party?.contact;
   const footer = [`${title} رقم ${number}`, contact?.name, 'صفحة '].filter(Boolean).join(' - ');
 
-  return <>
+  return <PrintHolds.Provider value={holds}>
     <div className="toolbar no-print">
       <button type="button" onClick={() => window.print()}>طباعة</button>
       <span className="hint">ورق A5 طولي؛ ألغِ &quot;الرؤوس والتذييلات&quot; في إعدادات الطباعة</span>
@@ -131,6 +175,10 @@ export default function PrintDocument({ title, number, mark, party, details = []
       font-family: var(--font-cairo), sans-serif; font-size: 7.5pt; color: #555; } }`}</style>
 
     <div className="sheet">
+      {company.hasWatermark &&
+        // eslint-disable-next-line @next/next/no-img-element -- the backend's image, not a static one
+        <img className="watermark-image" src={WATERMARK_URL} alt="" aria-hidden="true"
+          onLoad={() => setWatermarkSettled(true)} onError={() => setWatermarkSettled(true)} />}
       {mark && <div className="watermark" aria-hidden="true">{mark}</div>}
 
       <header className="head">
@@ -176,6 +224,8 @@ export default function PrintDocument({ title, number, mark, party, details = []
       </section>
 
       {children}
+
+      {company.printNote && <p className="print-note">{company.printNote}</p>}
     </div>
-  </>;
+  </PrintHolds.Provider>;
 }

@@ -22,6 +22,7 @@ import {
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
 import { SalesPanels, SalesPanelsMenu, useShownSalesPanels } from './document/SalesPanels';
+import { PacketsFields, SAVE_PACKETS } from './document/PacketsFields';
 import { ScanBox } from './document/ScanBox';
 import { SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
@@ -666,6 +667,10 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
           onDelete={(serialId) => doc.sendToDraft(`/serials/${serialId}`, 'DELETE')} />
       </Box>
     </SideBySide>}
+
+    {/* The packets the goods go out in: from the batches phase, and after posting as the warehouse counts again */}
+    {showsBatches && (permissions.has(SAVE_PACKETS) || invoice.packets != null)
+      && <PacketsFields key={invoice.id} invoiceId={invoice.id} saved={invoice} onSaved={() => doc.reload()} />}
 
     <DocumentActions api={doc.api} isNew={doc.isNew} isDraft={isDraft} pending={doc.pending} headerUnsaved={doc.headerUnsaved} nextStep={nextStep}
       otherSteps={otherSteps} onDeleteDraft={deleteThisDraft} onNew={newInvoice}

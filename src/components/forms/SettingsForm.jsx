@@ -14,10 +14,28 @@ import { usePermissions } from '@/utils/usePermissions';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
+const WATERMARK_URL = '/api/settings/watermark';
 // How long a sales draft may stay unchanged in its products phase: a request and permission of its own
 const SALES_DRAFTS_URL = '/api/settings/sales-drafts';
-// The backend's TenantSettingsService.MAX_LOGO_BYTES
-const MAX_LOGO_KILOBYTES = 512;
+// The backend's TenantSettingsService.MAX_LOGO_BYTES, for the watermark too
+const MAX_PICTURE_KILOBYTES = 512;
+
+// The pictures printouts carry: the logo at the top, the watermark faint in the middle of every page
+const PICTURES = [
+  {
+    url: LOGO_URL, has: 'hasLogo', name: 'الشعار', alt: 'شعار الشركة', none: 'لا يوجد شعار', choose: 'اختيار شعار',
+    change: 'تغيير الشعار', remove: 'حذف الشعار', tooLarge: 'LOGO_TOO_LARGE',
+  },
+  {
+    url: WATERMARK_URL, has: 'hasWatermark', name: 'العلامة المائية', alt: 'العلامة المائية', none: 'لا توجد علامة مائية',
+    choose: 'اختيار علامة مائية', change: 'تغيير العلامة المائية', remove: 'حذف العلامة المائية',
+    tooLarge: 'WATERMARK_TOO_LARGE',
+  },
+];
+
+// The note at the foot of every printout (the backend's V9)
+const PRINT_NOTE = 'printNote';
+const PRINT_NOTE_MAX_LENGTH = 1000;
 
 // Which batches a sale's line that names none takes first (the backend's BatchOrder)
 const SALES_BATCH_ORDERS = [
@@ -40,16 +58,14 @@ const SCANNER_GROUP_SEPARATOR = 'scannerGroupSeparator';
 
 /**
  * The tenant's settings (/api/settings). A choice is saved as soon as it's made, a text when the cursor leaves it, and
- * the logo when its file is chosen; the form then shows the settings as the backend has them. What the user may not
- * change (usePermissions) is shown, not editable. The sales drafts' idle minutes have a request (and permission) of
- * their own.
+ * the logo or the watermark when its file is chosen; the form then shows the settings as the backend has them. What
+ * the user may not change (usePermissions) is shown, not editable. The sales drafts' idle minutes have a request (and
+ * permission) of their own.
  */
 export default function SettingsForm() {
   const { csrfFetch } = useContext(AuthContext);
   const permissions = usePermissions();
   const mayEdit = permissions.has(`PUT ${SETTINGS_URL}`);
-  const mayChangeLogo = permissions.has(`PUT ${LOGO_URL}`);
-  const mayRemoveLogo = permissions.has(`DELETE ${LOGO_URL}`);
   const mayChangeSalesDrafts = permissions.has(`PUT ${SALES_DRAFTS_URL}`);
   const { data: settings, error: loadError, mutate } = useSWR(SETTINGS_URL, fetchJson,
     { revalidateOnFocus: false });
@@ -60,9 +76,8 @@ export default function SettingsForm() {
   const [edits, setEdits] = useState({});
   // The idle minutes typed and not saved yet; null when unchanged
   const [idleMinutes, setIdleMinutes] = useState(null);
-  // Changed after each logo change, so the browser shows the new logo rather than the one it has
-  const [logoVersion, setLogoVersion] = useState(0);
-  const logoInput = useRef(null);
+  // Changed after each picture's change, so the browser shows the new one rather than the one it has
+  const [pictureVersion, setPictureVersion] = useState(0);
 
   /** Sends a request whose answer is the settings, and shows them; false when it's refused or fails. */
   const send = async (url, options) => {
@@ -123,27 +138,27 @@ export default function SettingsForm() {
     }
   };
 
-  const uploadLogo = async (file) => {
-    // Checked here too: a file much larger than a logo may be cut off on its way to the backend (a connection
+  const uploadPicture = async (picture, file) => {
+    // Checked here too: a file much larger than a picture may be cut off on its way to the backend (a connection
     // error), before the backend could say why
-    if (file.size > MAX_LOGO_KILOBYTES * 1024) {
+    if (file.size > MAX_PICTURE_KILOBYTES * 1024) {
       setErrorMessage(errorMessageFromBody({
-        errorCode: 'LOGO_TOO_LARGE', errorParams: { maxKilobytes: MAX_LOGO_KILOBYTES },
+        errorCode: picture.tooLarge, errorParams: { maxKilobytes: MAX_PICTURE_KILOBYTES },
       }));
       return;
     }
-    if (await send(LOGO_URL, {
+    if (await send(picture.url, {
       method: 'PUT',
       headers: { 'Content-Type': file.type || 'application/octet-stream' },
       body: file,
     })) {
-      setLogoVersion((version) => version + 1);
+      setPictureVersion((version) => version + 1);
     }
   };
 
-  const removeLogo = async () => {
-    if (await send(LOGO_URL, { method: 'DELETE' })) {
-      setLogoVersion((version) => version + 1);
+  const removePicture = async (picture) => {
+    if (await send(picture.url, { method: 'DELETE' })) {
+      setPictureVersion((version) => version + 1);
     }
   };
 
@@ -189,35 +204,48 @@ export default function SettingsForm() {
             onBlur={() => saveText(name)}
             slotProps={{ htmlInput: { maxLength, dir } }} />)}
 
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Box sx={{
-            width: 160, height: 80, border: 1, borderColor: 'divider', borderRadius: 1, display: 'flex',
-            alignItems: 'center', justifyContent: 'center', color: 'text.secondary', fontSize: 14,
-          }}>
-            {settings.hasLogo
-              // eslint-disable-next-line @next/next/no-img-element -- the backend's image, not a static one
-              ? <img src={`${LOGO_URL}?v=${logoVersion}`} alt="شعار الشركة"
-                style={{ maxWidth: '100%', maxHeight: '100%' }} />
-              : 'لا يوجد شعار'}
-          </Box>
-          {mayChangeLogo &&
-            <Button variant="outlined" size="small" disabled={saving} onClick={() => logoInput.current?.click()}>
-              {settings.hasLogo ? 'تغيير الشعار' : 'اختيار شعار'}
-            </Button>}
-          {settings.hasLogo && mayRemoveLogo &&
-            <Button color="error" size="small" disabled={saving} onClick={removeLogo}>حذف الشعار</Button>}
-          <input ref={logoInput} type="file" accept="image/png,image/jpeg" hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              // Cleared, so choosing the same file again is a change too
-              event.target.value = '';
-              if (file) {
-                uploadLogo(file);
-              }
-            }} />
-        </Stack>
+        {PICTURES.map((picture) => <PictureSetting key={picture.url} picture={picture} has={settings[picture.has]}
+          version={pictureVersion} saving={saving} mayChange={permissions.has(`PUT ${picture.url}`)}
+          mayRemove={permissions.has(`DELETE ${picture.url}`)} onUpload={(file) => uploadPicture(picture, file)}
+          onRemove={() => removePicture(picture)} />)}
         <FormLabel sx={{ fontSize: 13 }}>صورة PNG أو JPEG، حتى 512 كيلوبايت</FormLabel>
+
+        <TextField label="ملاحظة أسفل المطبوعات" size="small" multiline minRows={2} disabled={!mayEdit}
+          value={edits[PRINT_NOTE] ?? settings[PRINT_NOTE] ?? ''}
+          onChange={(event) => setEdits((current) => ({ ...current, [PRINT_NOTE]: event.target.value }))}
+          onBlur={() => saveText(PRINT_NOTE)}
+          helperText="تُطبع في آخر كل مستند (الفواتير والمرتجعات والسندات...)؛ فارغة: لا شيء"
+          slotProps={{ htmlInput: { maxLength: PRINT_NOTE_MAX_LENGTH } }} />
       </Stack>
     </Stack>}
   </Container>;
+}
+
+/** A picture of the printouts (the logo or the watermark): shown, chosen from a file, removed. */
+function PictureSetting({ picture, has, version, saving, mayChange, mayRemove, onUpload, onRemove }) {
+  const input = useRef(null);
+  return <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+    <Box sx={{
+      width: 160, height: 80, border: 1, borderColor: 'divider', borderRadius: 1, display: 'flex',
+      alignItems: 'center', justifyContent: 'center', color: 'text.secondary', fontSize: 14, flexShrink: 0,
+    }}>
+      {has
+        // eslint-disable-next-line @next/next/no-img-element -- the backend's image, not a static one
+        ? <img src={`${picture.url}?v=${version}`} alt={picture.alt} style={{ maxWidth: '100%', maxHeight: '100%' }} />
+        : picture.none}
+    </Box>
+    {mayChange && <Button variant="outlined" size="small" disabled={saving} onClick={() => input.current?.click()}>
+      {has ? picture.change : picture.choose}
+    </Button>}
+    {has && mayRemove && <Button color="error" size="small" disabled={saving} onClick={onRemove}>{picture.remove}</Button>}
+    <input ref={input} type="file" accept="image/png,image/jpeg" hidden aria-label={picture.name}
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        // Cleared, so choosing the same file again is a change too
+        event.target.value = '';
+        if (file) {
+          onUpload(file);
+        }
+      }} />
+  </Stack>;
 }

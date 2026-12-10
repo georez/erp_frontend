@@ -10,7 +10,8 @@ import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 /**
  * A purchase return's printout (GET /api/purchase-returns/{id}/print), as the sales return's: each product's line with
  * the batch it goes out of, the totals, the total in words, and the supplier's balance before and after it. A return
- * against an invoice names it. Its cost and price difference aren't printed: the supplier gets it.
+ * against an invoice names it; each line's reasons are printed after its batch. Its cost and price difference aren't
+ * printed: the supplier gets it.
  */
 export default function PurchaseReturnPrint({ id }) {
   const { data, error } = useSWR(`/api/purchase-returns/${id}/print`, fetchJson, { revalidateOnFocus: false });
@@ -29,7 +30,8 @@ export default function PurchaseReturnPrint({ id }) {
     {purchaseReturn && <>
       <ProductLines lines={purchaseReturn.lines} hasVat={hasVat}
         discountHeader={purchaseReturn.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
-        batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]} />
+        batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]}
+        reasonsOf={(line) => line.reasons} />
       <div className="summary">
         <DocumentTotals document={purchaseReturn} hasVat={hasVat} balances={{
           previous: data.previousBalance, after: data.newBalance, afterLabel: 'الرصيد بعد المرتجع',

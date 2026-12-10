@@ -4,8 +4,9 @@ import { useMemo } from 'react';
 import { useOpenLink } from '@/utils/useOpenLink';
 import { parseJsonObject, totalsRow } from '@/utils/reportutils';
 import ReportPageFrame from '../ReportPageFrame';
+import { nonZero } from '@/utils/reportExport';
 import { monthToDate, reportPageUrl, useReportPage } from '../useReportPage';
-import PartyBalancesTable from './PartyBalancesTable';
+import PartyBalancesTable, { AMOUNT_COLUMNS, AMOUNT_GROUPS } from './PartyBalancesTable';
 
 /**
  * Each kind's report, page and statement. A row's id and name are in its report's {kind}_id and {kind}_name columns.
@@ -63,7 +64,20 @@ export default function PartyBalances({ kind, formId, formTitle, execute, reques
     return { url, title: balances.statementTitle };
   };
 
-  return <ReportPageFrame report={report} emptyText={balances.emptyText}>
+  /** The balances as the table shows them, and their total. */
+  const exportRows = () => ({
+    columns: [
+      { label: 'رقم', kind: 'text' }, { label: balances.nameHeader, kind: 'text' }, { label: 'التصنيف', kind: 'text' },
+      ...AMOUNT_GROUPS.flatMap((group) => [
+        { label: `${group.label} مدين`, kind: 'amount' }, { label: `${group.label} دائن`, kind: 'amount' },
+      ]),
+    ],
+    rows: rows.map((row) => [row[balances.idKey], row[balances.nameKey], row.category_name,
+      ...AMOUNT_COLUMNS.map((column) => nonZero(row[column]))]),
+    totals: total ? [null, total[balances.nameKey], null, ...AMOUNT_COLUMNS.map((column) => total[column])] : null,
+  });
+
+  return <ReportPageFrame report={report} emptyText={balances.emptyText} exportRows={exportRows}>
     <PartyBalancesTable rows={rows} total={total} columns={balances} statementLink={statementLink}
       openLink={openLink} />
   </ReportPageFrame>;

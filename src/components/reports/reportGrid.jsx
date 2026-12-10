@@ -3,6 +3,7 @@
 import { openLinkOnPlainClick } from '@/utils/useOpenLink';
 import { formatAmount } from '@/utils/decimals';
 import { linkTarget, totalsRow } from '@/utils/reportutils';
+import { columnKind } from '@/utils/reportExport';
 
 // Numbers left to right inside the right-to-left grid, so a sign stays in front ("-7.5", not "7.5-"); still aligned as
 // before (the grid aligns numeric cells with an absolute text-align)
@@ -79,8 +80,9 @@ export function autoSizeColumns({ api, columns }) {
  * @param {Array<{name: string, label?: string, inputType?: string, link?: object, indentBy?: string,
  *   hidden?: boolean, frozen?: boolean, internal?: boolean}>} backendColumns
  * @returns {Array<{field: string, headerName: string, visibleByDefault: boolean, frozenByDefault: boolean,
- *   numeric: boolean, link: object|null, indentBy: string|null, sortable: boolean, format: string|null}>}  sortable:
- *   offered in the sort tab (not the grid's own sorting)
+ *   numeric: boolean, link: object|null, indentBy: string|null, sortable: boolean, format: string|null, kind: string}>}
+ *   sortable: offered in the sort tab (not the grid's own sorting); kind: how it's printed and written to Excel
+ *   (reportExport.js)
  */
 export function toGridColumns(backendColumns) {
   return backendColumns.filter((column) => column.internal !== true).map((column) => ({
@@ -93,6 +95,7 @@ export function toGridColumns(backendColumns) {
     indentBy: column.indentBy ?? null,
     sortable: column.sortable === true,
     format: column.format ?? null,
+    kind: columnKind(column),
   }));
 }
 
@@ -110,6 +113,16 @@ function mergeColumnChoices(previous, columns, byDefault) {
     const chosen = Object.prototype.hasOwnProperty.call(previous, column.field);
     return [column.field, chosen ? previous[column.field] : byDefault(column)];
   }));
+}
+
+/**
+ * The columns in view as the grid shows them, for printing and Excel: the frozen ones first (at the grid's start),
+ * then the others, each in the report's order.
+ */
+export function shownColumns(reportColumns, visibleColumns, frozenColumns) {
+  const shown = reportColumns.filter((column) => visibleColumns[column.field] !== false);
+  const frozen = shown.filter((column) => frozenColumns[column.field] === true);
+  return [...frozen, ...shown.filter((column) => frozenColumns[column.field] !== true)];
 }
 
 /** Which columns are shown, for a freshly loaded column list (see mergeColumnChoices). */

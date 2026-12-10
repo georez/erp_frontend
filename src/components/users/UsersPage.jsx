@@ -55,7 +55,8 @@ export default function UsersPage() {
             <ListItemText primary={<>
               {user.username}
               {user.disabledAt && <Chip size="small" color="error" label="موقوف" sx={{ mr: 1 }} />}
-            </>} secondary={user.admin ? 'كل الصلاحيات' : (user.roleName ?? 'بدون دور')} />
+            </>} secondary={[user.fullName, user.admin ? 'كل الصلاحيات' : (user.roleName ?? 'بدون دور')]
+              .filter(Boolean).join(' · ')} />
           </ListItemButton>)}
         </List>
       </Stack>
@@ -96,10 +97,21 @@ function RoleField({ roles, value, onChange, disabled }) {
   </TextField>;
 }
 
-/** A new user: name, password typed twice, role, permissions of their own. */
+// The backend's users.full_name: printed on the documents the user prepares, in place of their username
+const FULL_NAME_MAX_LENGTH = 100;
+
+/** The user's full name, as printouts show it; empty for none (the username is printed). */
+function FullNameField({ value, onChange, disabled }) {
+  return <TextField size="small" label="الاسم الكامل" value={value} disabled={disabled} autoComplete="off"
+    onChange={(event) => onChange(event.target.value)} helperText="يظهر في المطبوعات بدلاً من اسم المستخدم"
+    slotProps={{ htmlInput: { maxLength: FULL_NAME_MAX_LENGTH } }} />;
+}
+
+/** A new user: name, full name, password typed twice, role, permissions of their own. */
 function NewUserForm({ catalog, roles, onSaved }) {
   const { csrfFetch } = useContext(AuthContext);
   const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [roleId, setRoleId] = useState(null);
@@ -116,7 +128,7 @@ function NewUserForm({ catalog, roles, onSaved }) {
     setSending(true);
     try {
       const user = await sendJson(csrfFetch, USERS_URL, 'POST',
-        { username, password, roleId, permissions: [...selected] }, setError);
+        { username, fullName, password, roleId, permissions: [...selected] }, setError);
       if (user) {
         await onSaved(user);
       }
@@ -131,6 +143,7 @@ function NewUserForm({ catalog, roles, onSaved }) {
     <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
       <TextField size="small" label="اسم المستخدم" value={username} autoComplete="off"
         onChange={(event) => setUsername(event.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} />
+      <FullNameField value={fullName} onChange={setFullName} />
       <TextField size="small" label="كلمة المرور" type="password" autoComplete="new-password" value={password}
         onChange={(event) => setPassword(event.target.value)}
         slotProps={{ htmlInput: { maxLength: PASSWORD_MAX_LENGTH } }} />
@@ -146,7 +159,7 @@ function NewUserForm({ catalog, roles, onSaved }) {
   </Stack>;
 }
 
-/** An existing user: their role and own permissions, password, being disabled, and sessions. */
+/** An existing user: their full name, role and own permissions, password, being disabled, and sessions. */
 function UserEditor({ userId, catalog, roles, onChanged }) {
   const { csrfFetch } = useContext(AuthContext);
   const confirm = useConfirm();
@@ -157,6 +170,8 @@ function UserEditor({ userId, catalog, roles, onChanged }) {
   // What's chosen and ticked; until changed, the user's own (undefined: unchanged, the role may be null)
   const [roleId, setRoleId] = useState(undefined);
   const [selected, setSelected] = useState(null);
+  // The full name typed; null: unchanged
+  const [fullName, setFullName] = useState(null);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [settingPassword, setSettingPassword] = useState(false);
@@ -171,7 +186,9 @@ function UserEditor({ userId, catalog, roles, onChanged }) {
   }
 
   const shownSelected = selected ?? new Set(user.permissions);
-  const mayChange = !user.admin && permissions.has('PUT /api/users/{id}');
+  const mayEdit = permissions.has('PUT /api/users/{id}');
+  const mayChange = !user.admin && mayEdit;
+  const shownFullName = fullName ?? user.fullName ?? '';
 
   /** Sends a change whose answer is the user, and shows them. */
   const send = async (path, method, body) => {
@@ -183,6 +200,7 @@ function UserEditor({ userId, catalog, roles, onChanged }) {
         await mutate(changed, { revalidate: false });
         setRoleId(undefined);
         setSelected(null);
+        setFullName(null);
         onChanged();
       }
       if (changed) {
@@ -219,15 +237,27 @@ function UserEditor({ userId, catalog, roles, onChanged }) {
     {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
 
     {user.admin
-      ? <Alert severity="info">
-        المستخدم admin لديه كل الصلاحيات دائماً، ولا يمكن إيقافه أو تغيير صلاحياته أو كلمة مروره من هنا: يغيّر كلمة مروره
-        بنفسه من زر تغيير كلمة المرور في القائمة.
-      </Alert>
-      : <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+      ? <>
+        <Alert severity="info">
+          المستخدم admin لديه كل الصلاحيات دائماً، ولا يمكن إيقافه أو تغيير صلاحياته أو كلمة مروره من هنا: يغيّر كلمة
+          مروره بنفسه من زر تغيير كلمة المرور في القائمة. يتغير اسمه الكامل فقط.
+        </Alert>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <FullNameField value={shownFullName} onChange={setFullName} disabled={!mayEdit} />
+          <Button variant="contained" disabled={!mayEdit || sending || fullName == null}
+            onClick={() => send('', 'PUT', { roleId: null, permissions: [], fullName: shownFullName })}>
+            حفظ الاسم الكامل
+          </Button>
+        </Stack>
+      </>
+      : <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <FullNameField value={shownFullName} onChange={setFullName} disabled={!mayChange} />
         <RoleField roles={roles} value={shownRoleId} onChange={setRoleId} disabled={!mayChange} />
         <Button variant="contained" disabled={!mayChange || sending}
-          onClick={() => send('', 'PUT', { roleId: shownRoleId, permissions: [...shownSelected] })}>
-          حفظ الدور والصلاحيات
+          onClick={() => send('', 'PUT', {
+            roleId: shownRoleId, permissions: [...shownSelected], fullName: shownFullName,
+          })}>
+          حفظ الاسم والدور والصلاحيات
         </Button>
         <Button disabled={!permissions.has('PUT /api/users/{id}/password') || sending}
           onClick={() => setSettingPassword(true)}>

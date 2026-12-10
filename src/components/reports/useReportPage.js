@@ -129,6 +129,9 @@ export function useReportPage({ reportName, page, formId, formTitle, params, exe
   };
 
   return {
+    reportName,
+    // The params the rows were run with (the URL's), for what a printout or an Excel file says they're of
+    runParams: parseJsonObject(params, {}),
     metadata,
     loadError,
     paramForm: { paramFields, paramValues, setParamValues, paramValidity, setParamValidity, showParamErrors },

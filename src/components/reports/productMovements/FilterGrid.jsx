@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Box } from '@mui/material';
 import { AgGridProvider, AgGridReact } from 'ag-grid-react';
@@ -9,6 +9,7 @@ import { Big } from 'bigdecimal.js';
 import { formatAmount } from '@/utils/decimals';
 import { DATE_SHOWN, DATE_TIME_SHOWN } from '@/components/ui/DateTimeFields';
 import { AUTO_SIZE_STRATEGY, autoSizeColumns, LinkCell, totalRowStyle } from '../reportGrid';
+import { columnKind } from '@/utils/reportExport';
 
 const modules = [AllCommunityModule];
 
@@ -126,6 +127,18 @@ function columnDef(column, openLink) {
   return def;
 }
 
+/** A column's kind for printing and Excel (reportExport.js); a flag prints as نعم or nothing, as the grid shows it. */
+const exportKind = (column) => (column.inputType === 'yesNo' ? 'text' : columnKind(column));
+
+/** A cell's value for printing and Excel: the raw value, a flag as the grid shows it. */
+function exportValue(column, row) {
+  const value = row?.[column.name] ?? null;
+  if (column.inputType === 'yesNo') {
+    return value === true ? 'نعم' : null;
+  }
+  return value;
+}
+
 /**
  * A grid of rows that sorts and filters by any column, with a total row under them over the rows the filters leave
  * (totalRow), and optionally rows pinned above them (e.g. the balance before the period), which no filter hides.
@@ -141,10 +154,35 @@ function columnDef(column, openLink) {
  * @param {function} props.openLink  opens a linked cell as a dashboard window (useOpenLink)
  * @param {function(object|null)} [props.onRowSelected]  makes a row selectable by clicking it (clicked again, it's
  *   deselected): called with the selected row, or null when none is; the pinned rows aren't selectable
+ * @param {object} [props.exportRef]  given { exportRows }: () => what the grid shows, to print or save as Excel
+ *   (reportExport.js): its columns in their order now, the pinned rows then the rows the filters leave in the grid's
+ *   sort, and the total row
  */
 export default function FilterGrid({
-  rows, columns, totalRow, pinnedTopRows, autoHeight = false, openLink, onRowSelected,
+  rows, columns, totalRow, pinnedTopRows, autoHeight = false, openLink, onRowSelected, exportRef,
 }) {
+  const apiRef = useRef(null);
+  useImperativeHandle(exportRef, () => ({
+    exportRows: () => {
+      const api = apiRef.current;
+      const byName = new Map(columns.map((column) => [column.name, column]));
+      const shownColumns = api && !api.isDestroyed()
+        ? api.getAllDisplayedColumns().map((gridColumn) => byName.get(gridColumn.getColId())).filter(Boolean)
+        : columns;
+      const sorted = [];
+      api?.forEachNodeAfterFilterAndSort((node) => {
+        if (node.data) {
+          sorted.push(node.data);
+        }
+      });
+      const values = (row) => shownColumns.map((column) => exportValue(column, row));
+      return {
+        columns: shownColumns.map((column) => ({ label: column.label ?? column.name, kind: exportKind(column) })),
+        rows: [...(pinnedTopRows ?? []), ...sorted].map(values),
+        totals: totalRow && rows.length > 0 ? values(totalRow(sorted)) : null,
+      };
+    },
+  }), [columns, pinnedTopRows, totalRow, rows]);
   // The same definitions while the columns stay, so a filter's new total row doesn't redo the columns' widths
   const columnDefs = useMemo(() => columns.map((column) => columnDef(column, openLink)), [columns, openLink]);
   // The rows the filters leave, in the grid's order, for the total row
@@ -169,6 +207,9 @@ export default function FilterGrid({
   return <Box sx={autoHeight ? { width: '100%' } : { width: '100%', height: '100%' }}>
     <AgGridProvider modules={modules}>
       <AgGridReact
+        onGridReady={({ api }) => {
+          apiRef.current = api;
+        }}
         rowData={rows}
         columnDefs={columnDefs}
         defaultColDef={DEFAULT_COLUMN_DEF}

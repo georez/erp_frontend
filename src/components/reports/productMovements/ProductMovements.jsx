@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box, Tab, Tabs, Typography } from '@mui/material';
 import { useOpenLink } from '@/utils/useOpenLink';
 import { parseJsonObject, totalsRow } from '@/utils/reportutils';
@@ -136,14 +136,19 @@ export default function ProductMovements({ formId, formTitle, execute, requestTi
       serialsRun.clearRunError();
     },
   };
-  const movementsGrid = shownTab && <FilterGrid key={shownTab.key} rows={shownTab.rows} columns={shownTab.columns}
+  // The movements grid shown, for its printout and Excel file
+  const gridExport = useRef(null);
+  const movementsGrid = shownTab && <FilterGrid key={shownTab.key} exportRef={gridExport} rows={shownTab.rows}
+    columns={shownTab.columns}
     openLink={openLink} pinnedTopRows={shownTab.key === 'all' ? openingRows : undefined}
     onRowSelected={serialsTable ? (row) => setSelected(row && { tabKey: shownTab.key, row }) : undefined}
     totalRow={(shown) => totalsRow(shown, {
       label: 'الإجمالي', labelColumn: 'entry_datetime', columns: shownTab.totals, countRows: true,
     })} />;
 
-  return <ReportPageFrame report={frame} emptyText="لا يوجد صنف بهذا الرقم.">
+  // A tab's movements as its grid shows them; the summary has no grid: a movements tab is printed instead
+  return <ReportPageFrame report={frame} emptyText="لا يوجد صنف بهذا الرقم." exportDisabled={!shownTab}
+    exportRows={() => gridExport.current.exportRows()}>
     <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Tabs value={tabKey} onChange={(event, key) => setTabKey(key)} variant="scrollable" scrollButtons="auto"
         sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>

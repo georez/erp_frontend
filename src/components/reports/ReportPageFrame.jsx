@@ -2,6 +2,9 @@
 
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import FormFields from '@/components/forms/FormFields';
+import { fetchJson } from '@/utils/fetchJson';
+import { describeParams } from '@/utils/reportExport';
+import ReportExportButtons from './ReportExportButtons';
 
 /**
  * The frame of a report page (useReportPage): the params and Run in a row with the page's own controls, the errors,
@@ -10,10 +13,21 @@ import FormFields from '@/components/forms/FormFields';
  * @param {object} props.report  what useReportPage returns
  * @param {React.ReactNode} [props.controls]  the page's own controls, at the row's far end
  * @param {string} props.emptyText  shown after a run without rows
+ * @param {Function} [props.exportRows]  () => what the page shows, to print or save as Excel: { columns: [{ label,
+ *   kind }], rows: [[value, ...]], totals: [value, ...] | null } (reportExport.js); the buttons are offered with it
+ * @param {boolean} [props.exportDisabled]  what's shown can't be exported (a summary without a table)
  * @param {React.ReactNode} props.children  the result
  */
-export default function ReportPageFrame({ report, controls, emptyText, children }) {
-  const { metadata, loadError, paramForm, rows, hasRun, loading, runError, clearRunError, handleRun } = report;
+export default function ReportPageFrame({ report, controls, emptyText, exportRows, exportDisabled = false, children }) {
+  const {
+    reportName, runParams, metadata, loadError, paramForm, rows, hasRun, loading, runError, clearRunError, handleRun,
+  } = report;
+
+  /** The export of what the page shows, with what its rows are of. */
+  const getExport = async () => ({
+    subtitle: await describeParams(paramForm.paramFields, runParams, fetchJson),
+    ...exportRows(),
+  });
 
   let content;
   if (!hasRun && !loading) {
@@ -39,6 +53,10 @@ export default function ReportPageFrame({ report, controls, emptyText, children 
       </Button>
       <Box sx={{ flex: 1 }} />
       {controls}
+      {exportRows && <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+        <ReportExportButtons reportName={reportName} title={metadata?.title ?? ''} getExport={getExport}
+          disabled={exportDisabled || !hasRun || loading || !metadata || rows.length === 0} />
+      </Stack>}
     </Stack>
 
     {loadError && <Alert severity="error" sx={{ flexShrink: 0 }}>{loadError}</Alert>}

@@ -20,9 +20,10 @@ export const hasVatLines = (lines) => lines.some((line) => Big(line.vatPercent).
  * @param discountHeader  the discount column's title
  * @param afterQuantity   more columns after the quantity: [{ key, header, cell: (line) => content }]
  * @param beforeValue     more columns before the value, as afterQuantity
+ * @param reasonsOf       a return line's reasons ([{ id, name }]), printed after its batch; none for other documents
  */
 export function ProductLines({
-  lines, batchesOf, hasVat, discountHeader = 'خصم %', afterQuantity = [], beforeValue = [],
+  lines, batchesOf, hasVat, discountHeader = 'خصم %', afterQuantity = [], beforeValue = [], reasonsOf,
 }) {
   // Every column but the line's number, which the batches' row leaves empty
   const columnCount = 5 + (hasVat ? 1 : 0) + afterQuantity.length + beforeValue.length;
@@ -42,6 +43,7 @@ export function ProductLines({
     </thead>
     {lines.map((line, index) => {
       const batches = batchesOf(line);
+      const reasons = reasonsOf?.(line) ?? [];
       return <tbody key={line.id}>
         <tr>
           <td className="number">{index + 1}</td>
@@ -62,6 +64,7 @@ export function ProductLines({
               تشغيلة <bdi dir="ltr">{batch.batchNumber}</bdi> صلاحية <bdi dir="ltr">{formatExpiry(batch.expiryDate)}</bdi>
               {batches.length > 1 && <> × <Num value={batch.quantity} /></>}
             </span>)}
+            {reasons.length > 0 && <span> · السبب: {reasons.map((reason) => reason.name).join('، ')}</span>}
           </td>
         </tr>}
       </tbody>;

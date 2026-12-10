@@ -9,12 +9,12 @@ import {
 } from '../virtualTable';
 
 /** The amount columns, in order, under their group headers. */
-const AMOUNT_GROUPS = [
+export const AMOUNT_GROUPS = [
   { label: 'رصيد أول المدة', debit: 'opening_debit', credit: 'opening_credit' },
   { label: 'حركة الفترة', debit: 'period_debit', credit: 'period_credit' },
   { label: 'رصيد آخر المدة', debit: 'closing_debit', credit: 'closing_credit' },
 ];
-const AMOUNT_COLUMNS = AMOUNT_GROUPS.flatMap((group) => [group.debit, group.credit]);
+export const AMOUNT_COLUMNS = AMOUNT_GROUPS.flatMap((group) => [group.debit, group.credit]);
 
 // Number, account, then the amounts: their widths until the user resizes them
 const COLUMNS = [

@@ -241,6 +241,9 @@ export const ERROR_MESSAGES = Object.freeze({
   CUSTOMER_NOT_FOUND: 'العميل رقم {customerId} غير موجود',
   SALES_INVOICE_NOT_FOUND: 'فاتورة المبيعات رقم {invoiceId} غير موجودة',
   SALES_INVOICE_POSTED: 'فاتورة المبيعات رقم {invoiceId} مُرحَّلة ولا يمكن تعديلها؛ صحّحها بمرتجع مبيعات',
+  SALES_PACKETS_NOT_YET: 'عدد الطرود يُسجَّل بعد انتقال الفاتورة رقم {invoiceId} إلى مرحلة التشغيلات أو بعد ترحيلها',
+  SALES_PACKETS_INVALID: '"{field}" يجب أن يكون عدداً صحيحاً من 0',
+  SALES_PACKETS_NONE: 'عدد الطرود وعدد طرود الثلاجة لا يكونان صفراً معاً',
   SALES_INVOICE_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في الفاتورة',
   SALES_INVOICE_BATCHES_NOT_STARTED: 'انتقل إلى إدخال التشغيلات في الفاتورة رقم {invoiceId} أولاً',
   SALES_INVOICE_BATCHES_STARTED: 'انتقلت الفاتورة رقم {invoiceId} إلى مرحلة التشغيلات، فلا تتغير أصنافها؛ للتعديل اضغط "رجوع إلى الأصناف"',
@@ -257,6 +260,11 @@ export const ERROR_MESSAGES = Object.freeze({
   SALES_CREDIT_LIMIT_EXCEEDED: 'رصيد "{customerName}" {balance} ومع الفاتورة ({total}) يتجاوز حد الائتمان {creditLimit}',
   SALES_QUOTA_EXCEEDED: 'الكوتا لا تسمح بترحيل هذه الكميات (الكمية / المتبقي): {lines}. ارجع إلى مرحلة الأصناف واحفظ هذه الأصناف مرة أخرى ثم رحّل',
   // sales returns (SalesReturnService)
+  RETURN_REASON_NOT_FOUND: 'سبب الإرجاع رقم {reasonId} غير موجود',
+  RETURN_REASON_REQUIRED: 'اختر سبب إرجاع واحداً على الأقل للتشغيلة "{batchNumber}" من "{productName}"',
+  RETURN_REASON_NAME_FIXED: 'سبب الإرجاع "{name}" مستخدم في سطور مرتجعات، ولا يمكن تغيير نصه',
+  RETURN_NEEDS_INVOICE: 'إرجاع الفاتورة كاملة يكون لمرتجع على فاتورة؛ المرتجع رقم {returnId} ليس على فاتورة',
+  RETURN_INVOICE_NOTHING_LEFT: 'لم يبقَ من الفاتورة رقم {invoiceId} ما يمكن إرجاعه',
   SALES_RETURN_NOT_FOUND: 'مرتجع المبيعات رقم {returnId} غير موجود',
   SALES_RETURN_POSTED: 'مرتجع المبيعات رقم {returnId} مُرحَّل ولا يمكن تعديله',
   SALES_RETURN_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في المرتجع',
@@ -314,6 +322,8 @@ export const ERROR_MESSAGES = Object.freeze({
   // --- settings ---
   LOGO_TOO_LARGE: 'الشعار أكبر من المسموح (الحد الأقصى {maxKilobytes} كيلوبايت)',
   LOGO_TYPE_INVALID: 'الشعار يجب أن يكون صورة PNG أو JPEG',
+  WATERMARK_TOO_LARGE: 'العلامة المائية أكبر من المسموح (الحد الأقصى {maxKilobytes} كيلوبايت)',
+  WATERMARK_TYPE_INVALID: 'العلامة المائية يجب أن تكون صورة PNG أو JPEG',
 
   // --- migrating from another system: the file's, then a row's ---
   MIGRATION_SHEET_NOT_FOUND: 'لا توجد ورقة ترحيل باسم {sheet}',

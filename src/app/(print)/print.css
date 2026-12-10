@@ -61,6 +61,8 @@ body {
 /* 148 mm less the page's side margins; the height is A5's, so the sheet shows how much a page holds */
 .sheet {
   position: relative;
+  /* Its own stacking context: the watermark image (z-index -1) goes behind its content, not behind the page */
+  isolation: isolate;
   box-sizing: border-box;
   width: 148mm;
   min-height: 210mm;
@@ -113,8 +115,22 @@ body {
   pointer-events: none;
 }
 
+/* The company's watermark image (the settings page), faint behind the content, in the middle of every page printed */
+.watermark-image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 70%;
+  max-height: 60%;
+  opacity: 0.08;
+  pointer-events: none;
+  z-index: -1;
+}
+
 @media print {
-  .watermark {
+  .watermark,
+  .watermark-image {
     position: fixed;
   }
 }
@@ -413,4 +429,15 @@ table.voucher tr.voucher-amount td {
   height: 24mm;
   border: 1px dashed var(--rule);
   border-radius: 2mm;
+}
+
+/* The note at the foot of every printout (the settings page): after the document, its lines kept */
+.print-note {
+  margin: 4mm 0 0;
+  padding-top: 1.5mm;
+  border-top: 1px solid var(--rule);
+  font-size: 8pt;
+  color: var(--muted);
+  white-space: pre-line;
+  break-inside: avoid;
 }

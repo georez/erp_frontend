@@ -8,7 +8,7 @@ import { formatAmount } from '@/utils/decimals';
 import { useOpenLink } from '@/utils/useOpenLink';
 import ReportPageFrame from '../ReportPageFrame';
 import { monthToDate, useReportPage } from '../useReportPage';
-import StatementTable from './StatementTable';
+import StatementTable, { statementExport } from './StatementTable';
 
 /** One side of a summary pair: "مدين" or "دائن" over its amount (0.00 when it has none). */
 function SideFigure({ side, amount }) {
@@ -90,7 +90,8 @@ export default function StatementPage({ kind, formId, formTitle, execute, reques
     </Stack>;
   }
 
-  return <ReportPageFrame report={report} emptyText="لا توجد بيانات.">
+  return <ReportPageFrame report={report} emptyText="لا توجد بيانات."
+    exportRows={() => statementExport(kind, subjectId, report.rows, summary)}>
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {figures}
       <Box sx={{ flex: 1, minHeight: 0 }}>
