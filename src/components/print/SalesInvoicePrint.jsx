@@ -25,6 +25,10 @@ export default function SalesInvoicePrint({ id }) {
     details={invoice ? [
       { label: 'التاريخ', value: dayjs(invoice.postedAt ?? invoice.createdAt).format('DD/MM/YYYY') },
       { label: 'المخزن', value: invoice.warehouseName },
+      // The packets the goods went out in, once the warehouse has counted them
+      ...(invoice.packets != null ? [{
+        label: 'الطرود', value: `${invoice.packets} عادي · ${invoice.refrigeratedPackets} ثلاجة`,
+      }] : []),
     ] : []}>
     {invoice && <>
       {/* The discount holds the VAT (خصم ثم خصم): each line's VAT, rather than its rate, when the invoice has any;

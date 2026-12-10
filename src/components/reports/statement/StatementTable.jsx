@@ -2,10 +2,12 @@
 
 import { TableVirtuoso } from 'react-virtuoso';
 import { TableCell, TableRow } from '@mui/material';
+import { Big } from 'bigdecimal.js';
 import { balanceColumns, statementLineColumns } from '@/utils/statement';
 import { formatAmount } from '@/utils/decimals';
 import { linkTarget } from '@/utils/reportutils';
 import { openLinkOnPlainClick } from '@/utils/useOpenLink';
+import { nonZero } from '@/utils/reportExport';
 import {
   Amount, AMOUNT_CELL, FOOTER_CELL, HEADER_CELL, ResizableHeaderCell, ROW_HEIGHT, useColumnWidths,
   virtualTableComponents,
@@ -112,6 +114,79 @@ function cellContent(column, row, openLink) {
     default:
       return null;
   }
+}
+
+/** A balance's amount on one side, for printing and Excel: debit when it's positive, credit when negative; none else. */
+function balanceSide(value, side) {
+  const balance = Big(value ?? 0);
+  if (side === 'debit') {
+    return balance.signum() > 0 ? balance.toPlainString() : null;
+  }
+  return balance.signum() < 0 ? balance.abs().toPlainString() : null;
+}
+
+/** A column's value for printing and Excel: the table's, as numbers and dates rather than formatted text. */
+function exportValue(column, row) {
+  switch (column.key) {
+    case 'date':
+      // The opening row's is the period's start: its balance is the one before it
+      return isOpeningRow(row) ? `${(row.entry_datetime ?? '').slice(0, 10)} 00:00:00` : row.entry_datetime;
+    case 'entry':
+      return row.entry_id;
+    case 'document': {
+      if (isOpeningRow(row)) {
+        return null;
+      }
+      const target = linkTarget(DOCUMENT_LINK, row);
+      return target ? `${target.title} ${row.source_id}` : 'قيد يدوي';
+    }
+    case 'description':
+      return row.description;
+    case 'account':
+      return row.account_name;
+    case 'party':
+      return row.party_name;
+    case 'debit':
+    case 'credit':
+      return nonZero(row[column.key]);
+    case 'balance_debit':
+      return balanceSide(row.balance, 'debit');
+    case 'balance_credit':
+      return balanceSide(row.balance, 'credit');
+    default:
+      return null;
+  }
+}
+
+/**
+ * The statement as the table shows it, to print or save as Excel (reportExport.js): its columns (the amounts named
+ * with their group), its rows and its total row. Arguments as StatementTable's.
+ */
+export function statementExport(kind, subjectId, rows, summary) {
+  const lines = rows.filter((row) => !isOpeningRow(row));
+  const { showAccount, showParty } = statementLineColumns(kind, subjectId, lines);
+  const columns = statementColumns(showAccount, showParty);
+  const groupLabel = (column) => GROUPS.find((group) => group.key === column.group)?.label;
+  const kindOf = (column) => {
+    if (column.key === 'date') {
+      return 'datetime';
+    }
+    return column.group ? 'amount' : 'text';
+  };
+  const totals = summary ? columns.map((column) => ({
+    description: 'الإجمالي',
+    debit: summary.debit,
+    credit: summary.credit,
+    balance_debit: balanceSide(summary.closing, 'debit'),
+    balance_credit: balanceSide(summary.closing, 'credit'),
+  })[column.key] ?? null) : null;
+  return {
+    columns: columns.map((column) => ({
+      label: column.group ? `${groupLabel(column)} ${column.label}` : column.label, kind: kindOf(column),
+    })),
+    rows: rows.map((row) => columns.map((column) => exportValue(column, row))),
+    totals,
+  };
 }
 
 const TEXT_CELL = { py: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };

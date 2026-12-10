@@ -143,6 +143,7 @@ export const MENU_MODULES = [
       reportLink('تقرير فواتير المبيعات', 'salesInvoicesReport'),
       reportLink('تقرير الكميات المحجوزة', 'salesReservationsReport'),
       reportLink('الاصناف المطلوبه غير المتوفره', 'unmetDemandReport'),
+      pageLink('تسجيل عدد الطرود', 'sales-packets', ['GET /api/sales-invoices/{id}/packets']),
       documentLink('مرتجع مبيعات', 'sales-return', '/api/sales-returns'),
       reportLink('تقرير مرتجعات المبيعات', 'salesReturnsReport'),
       reportLink('اصناف مرتجعات المبيعات', 'salesReturnItemsReport'),
@@ -150,6 +151,9 @@ export const MENU_MODULES = [
       reportLink('ربحية فواتير المبيعات بعد مرتجعاتها', 'salesInvoiceProfitReport'),
       reportLink('نسبة ربح الشرائح', 'customerTierProfitReport'),
       reportLink('اصناف المبيعات', 'salesItemsReport'),
+      formLink('ادخال أسباب الإرجاع', 'return_reasons'),
+      reportLink('تقرير أسباب الإرجاع', 'returnReasonsReport'),
+      reportLink('تقرير المرتجعات حسب السبب', 'returnsByReasonReport'),
     ],
   },
   {
@@ -177,7 +181,7 @@ export const MENU_MODULES = [
     links: [
       // Not by GET /api/settings: every role that prints reads the settings, and only who may change them sees the page
       pageLink('الإعدادات', 'settings', ['PUT /api/settings', 'PUT /api/settings/logo', 'DELETE /api/settings/logo',
-        'PUT /api/settings/sales-drafts']),
+        'PUT /api/settings/sales-drafts', 'PUT /api/settings/watermark', 'DELETE /api/settings/watermark']),
       pageLink('المستخدمون', 'users', ['GET /api/users']),
       pageLink('الأدوار', 'roles', ['GET /api/roles']),
       reportLink('سجل الدخول', 'loginEventsReport'),

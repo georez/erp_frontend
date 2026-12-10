@@ -4,6 +4,7 @@ import { useOpenLink } from '@/utils/useOpenLink';
 import { AccountTreeControls } from '../accountTree/AccountTree';
 import { useAccountTree } from '../accountTree/useAccountTree';
 import ReportPageFrame from '../ReportPageFrame';
+import { indented } from '@/utils/reportExport';
 import { monthToDate, reportPageUrl, useReportPage } from '../useReportPage';
 import ChartOfAccountsTable from './ChartOfAccountsTable';
 
@@ -40,8 +41,15 @@ export default function ChartOfAccounts({ formId, formTitle, execute = 'true', r
     return { url, title };
   };
 
+  /** The accounts as the tree shows them (those of collapsed ones left out). */
+  const exportRows = () => ({
+    columns: [{ label: 'رقم', kind: 'text' }, { label: 'الحساب', kind: 'text' }],
+    rows: tree.items.map(({ row, depth }) => [row.account_id, indented(row.account_name, depth)]),
+    totals: null,
+  });
+
   return <ReportPageFrame report={report} controls={<AccountTreeControls tree={tree} />}
-    emptyText="لا توجد حسابات.">
+    emptyText="لا توجد حسابات." exportRows={exportRows}>
     <ChartOfAccountsTable items={tree.items} onToggle={tree.toggle} statementLink={statementLink}
       openLink={openLink} />
   </ReportPageFrame>;

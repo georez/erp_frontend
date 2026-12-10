@@ -65,5 +65,12 @@ export default function FloatingPanel({ title, defaultBox, visible, onClose, chi
       </Box>
     </Paper>
   </Rnd>;
-  return createPortal(panel, target);
+  // A hidden panel still takes room where it is, and the page would scroll to it although nothing shows there (a
+  // window's panels reach past its edges): clipped to nothing while hidden. At the same corner as the layer, so the
+  // panel's position is measured from the same place.
+  const holder = <div style={{ position: 'absolute', top: 0, left: 0, width: 0, height: 0,
+    overflow: visible ? 'visible' : 'hidden' }}>
+    {panel}
+  </div>;
+  return createPortal(holder, target);
 }

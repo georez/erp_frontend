@@ -146,7 +146,13 @@ export function useDocument({
    * Sends a line; about: what it's for (its product), named if it's refused. A new document's first line creates the
    * draft with the header first, and the window opens it.
    */
-  const addLine = (line, about) => {
+  const addLine = (line, about) => sendCreatingDraft('/lines', 'PUT', line, about);
+
+  /**
+   * Sends a request to the draft (POST "/whole-invoice"), a new document's draft created with the header first, as by
+   * its first line; the window then opens it.
+   */
+  const sendCreatingDraft = (path, method, body, about) => {
     const target = targetNow();
     const newDocument = newDocumentRef.current;
     return requests.enqueue(async () => {
@@ -164,7 +170,7 @@ export function useDocument({
           draftIdRef.current = id;
         }
       }
-      const saved = await sendAndShow(id, '/lines', 'PUT', line);
+      const saved = await sendAndShow(id, path, method, body);
       if (createsTheDraft && stillShows(id)) {
         openInWindow(id);
       }
@@ -280,6 +286,7 @@ export function useDocument({
     // The draft's requests, one at a time; pending: how many are still to be answered
     createFromHeader,
     addLine,
+    sendCreatingDraft,
     sendToDraft,
     reload,
     sendAndOpenAnswer,

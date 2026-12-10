@@ -9,8 +9,13 @@ import {
   hasUrlParams, paramDefaults, paramOrderProblem, parseJsonObject, parseReportSort, selectReportParams,
   selectReportSort, transformFields, validateReportParams, validateReportQuery,
 } from '@/utils/reportutils';
+import { fetchJson } from '@/utils/fetchJson';
 import { executeReport, fetchReportMetadata } from './reportApi';
-import { gridColumnDefs, mergeColumnVisibility, mergeFrozenColumns, toGridColumns } from './reportGrid';
+import { describeParams, rowValues } from '@/utils/reportExport';
+import ReportExportButtons from './ReportExportButtons';
+import {
+  gridColumnDefs, mergeColumnVisibility, mergeFrozenColumns, pinnedTotalRows, shownColumns, toGridColumns,
+} from './reportGrid';
 import {
   ColumnsTab, ParamsTab, QueryTab, ResultTab, SortTab, TabPanel, TABS, tabProps,
 } from './ReportTabs';
@@ -269,11 +274,25 @@ export default function Report({ formId, formTitle, reportName, execute, request
 
   const selectedColumnCount = reportColumns.filter((column) => visibleColumns[column.field]).length;
 
+  /** What the result tab shows, to print or save as Excel: its columns in view, its rows and its total row. */
+  const getExport = async () => {
+    const columns = shownColumns(reportColumns, visibleColumns, frozenColumns);
+    const [totalRow] = pinnedTotalRows(rows, metadata?.totals ?? null);
+    return {
+      subtitle: await describeParams(paramFields, parseJsonObject(params, {}), fetchJson),
+      columns: columns.map((column) => ({ label: column.headerName, kind: column.kind })),
+      rows: rows.map((row) => rowValues(row, columns)),
+      totals: totalRow ? rowValues(totalRow, columns) : null,
+    };
+  };
+
   return <Box sx={{ width: '100%', height: '100%', minWidth: 0, minHeight: 0, display: 'flex',
     flexDirection: 'column', overflow: 'hidden' }}>
     {/* Title and Run button */}
     <Stack direction="row" spacing={1} sx={{ flexShrink: 0, p: 1 }}>
       <Typography variant="h6" component="div" sx={{ flex: 1, minWidth: 0 }}>{formTitle}</Typography>
+      <ReportExportButtons reportName={reportName} title={metadata?.title ?? formTitle} getExport={getExport}
+        disabled={!shouldExecute || reportLoading || !metadata || rows.length === 0} />
       <Button variant="contained" size="small" onClick={handleRun} disabled={runDisabled}>
         {reportLoading ? <CircularProgress size={18} color="inherit" /> : 'تنفيذ'}
       </Button>

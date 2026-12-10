@@ -6,6 +6,7 @@ import { formatAmount, formatStatementAmount } from '@/utils/decimals';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
 import { parseJsonObject } from '@/utils/reportutils';
 import ReportPageFrame from '../ReportPageFrame';
+import { indented } from '@/utils/reportExport';
 import { reportPageUrl, today, useReportPage, yearToDate } from '../useReportPage';
 import { Amount, AMOUNT_CELL, HEADER_CELL } from '../virtualTable';
 
@@ -85,7 +86,14 @@ export default function FinancialStatement({ kind, formId, formTitle, execute, r
     return { url, title };
   };
 
-  return <ReportPageFrame report={report} emptyText={statement.emptyText}>
+  /** Its lines as the page shows them, each indented by its level; the totals are lines of their own. */
+  const exportRows = () => ({
+    columns: [{ label: 'البند', kind: 'text' }, { label: 'المبلغ', kind: 'amount' }],
+    rows: rows.map((row) => [indented(row.label, Number(row.level)), row.amount]),
+    totals: null,
+  });
+
+  return <ReportPageFrame report={report} emptyText={statement.emptyText} exportRows={exportRows}>
     <Box sx={{ height: '100%', overflow: 'auto', p: 1 }}>
       {unbalanced && <Alert severity="error" sx={{ mb: 1, maxWidth: 720 }}>
         إجمالي الأصول ({formatAmount(unbalanced.assets)}) لا يساوي إجمالي الخصوم وحقوق الملكية

@@ -20,6 +20,9 @@ import {
   missingProduct, underMinimumQuestion,
 } from './document/entryChecks';
 import { amountColumn, deleteColumn, expiryColumn, LinesGrid, textColumn } from './document/LinesGrid';
+import {
+  missingReasons, NO_REASONS, ReasonsPicker, reasonIdsOf, reasonsColumn, WholeInvoiceButton,
+} from './document/ReturnReasons';
 import { ScanBox } from './document/ScanBox';
 import { confirmPartlySerialized, SerialsSection } from './document/SerialsSection';
 import { useDocument } from './document/useDocument';
@@ -44,6 +47,9 @@ import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
  * Optionally, the serials of a line's pieces that have one (السيريالات), at most its quantity: against an invoice, ones
  * it sold from that batch; without one, new serials or ones coming back into their own batch.
  *
+ * Each line gives why it came back: one reason or more from the shared list. Against an invoice, "إرجاع الفاتورة كاملة"
+ * fills the return with everything left of the invoice, each line with the reasons chosen.
+ *
  * Once the return has lines, its customer, warehouse and invoice stay. Posting puts the goods back into their batches
  * and credits the customer with the total (rounded to 2 decimals).
  */
@@ -53,7 +59,7 @@ const EMPTY_HEADER = { customerId: null, warehouseId: null, salesInvoiceId: null
 // without one, typed
 const EMPTY_ENTRY = {
   productId: null, batch: null, batchNumber: '', expiryDate: '', quantity: '', discountPercent: '',
-  costDiscountPercent: '',
+  costDiscountPercent: '', reasonIds: NO_REASONS,
 };
 const NO_BATCHES = [];
 
@@ -114,7 +120,9 @@ function batchOptionsUrl(invoiceId, productId) {
 /** The entry row's errors by field, and the line to send when it has none. */
 function checkEntry(entry, againstInvoice) {
   const quantity = checkQuantity(entry.quantity);
-  const errors = { productId: missingProduct(entry.productId), quantity: quantity.error };
+  const errors = {
+    productId: missingProduct(entry.productId), quantity: quantity.error, reasonIds: missingReasons(entry.reasonIds),
+  };
   if (againstInvoice) {
     errors.batch = entry.batch == null ? 'اختر التشغيلة' : null;
     if (hasErrors(errors)) {
@@ -124,7 +132,7 @@ function checkEntry(entry, againstInvoice) {
       errors,
       line: {
         productId: entry.productId, batchNumber: entry.batch.batchNumber, expiryDate: entry.batch.expiryDate,
-        quantity: quantity.quantity, discountPercent: null, costDiscountPercent: null,
+        quantity: quantity.quantity, discountPercent: null, costDiscountPercent: null, reasonIds: entry.reasonIds,
       },
     };
   }
@@ -143,7 +151,7 @@ function checkEntry(entry, againstInvoice) {
     errors,
     line: {
       productId: entry.productId, batchNumber: number.number, expiryDate: expiry.date, quantity: quantity.quantity,
-      discountPercent: discount.discount, costDiscountPercent: costDiscount.discount,
+      discountPercent: discount.discount, costDiscountPercent: costDiscount.discount, reasonIds: entry.reasonIds,
     },
   };
 }
@@ -168,6 +176,7 @@ const gridColumns = ({ againstInvoice, isPosted, onDelete }) => [
   ...(againstInvoice ? [] : [amountColumn('costDiscountPercent', 'خصم التكلفة شامل الضريبة %', 120)]),
   stockValueColumn,
   amountColumn('costDiscountWithoutVatPercent', 'خصم التكلفة بدون ضريبة %', 120),
+  reasonsColumn(),
   ...deleteColumn(isPosted, onDelete, (row) => `${row.productName} ${row.batchNumber}`),
 ];
 
@@ -175,6 +184,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
   const customers = useOptions('customers');
   const warehouses = useOptions('warehouses');
   const products = useOptions('products');
+  const reasons = useOptions('return_reasons');
   const permissions = usePermissions();
   const confirm = useConfirm();
   const doc = useDocument({
@@ -192,6 +202,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
   const quantityRef = useRef(null);
   const discountRef = useRef(null);
   const costDiscountRef = useRef(null);
+  const reasonsRef = useRef(null);
   const okRef = useRef(null);
 
   const lines = useMemo(() => salesReturn?.lines ?? [], [salesReturn]);
@@ -277,6 +288,15 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     productRef.current?.focus();
   };
 
+  /** Fills the return with what's left of its invoice, each line with the reasons; a new one is created first. */
+  const fillWholeInvoice = (reasonIds) => {
+    const headerWarning = doc.isNew ? returnHeaderProblem(header) : null;
+    entryRow.setErrors({ header: headerWarning });
+    if (!headerWarning) {
+      doc.sendCreatingDraft('/whole-invoice', 'POST', { reasonIds }, `الفاتورة رقم ${invoiceId}`);
+    }
+  };
+
   /** A grid row into the entry row, to change it; OK then replaces the line (its discount stays unless typed). */
   const editLine = (line) => entryRow.fill({
     ...EMPTY_ENTRY,
@@ -286,6 +306,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     expiryDate: formatExpiry(line.expiryDate),
     quantity: line.quantity,
     costDiscountPercent: line.costDiscountPercent ?? '',
+    reasonIds: reasonIdsOf(line),
   }, quantityRef);
 
   const chooseBatch = (batch) => {
@@ -324,8 +345,8 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     againstInvoice, isPosted, onDelete: (line) => doc.sendToDraft(`/lines/${line.id}`, 'DELETE'),
   });
   const fieldRefs = againstInvoice
-    ? [productRef, batchRef, quantityRef, okRef]
-    : [productRef, batchRef, expiryRef, quantityRef, discountRef, costDiscountRef, okRef];
+    ? [productRef, batchRef, quantityRef, reasonsRef, okRef]
+    : [productRef, batchRef, expiryRef, quantityRef, discountRef, costDiscountRef, reasonsRef, okRef];
 
   /** A scan's product, and a pack's lot and expiry, into the entry row: to enter its line. */
   const scannedIntoEntryRow = (productId, pack) => {
@@ -358,7 +379,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
         onChange={(description) => doc.editHeader({ description })} onBlur={() => doc.saveHeader()} />
     </HeaderRow>
 
-    <DocumentAlerts loadError={doc.loadError} optionsError={customers.error ?? warehouses.error ?? products.error}
+    <DocumentAlerts loadError={doc.loadError} optionsError={customers.error ?? warehouses.error ?? products.error ?? reasons.error}
       headerWarning={entryRow.errors.header} />
 
     {editable && <ScanBox products={productOptions} rows={salesReturn ? serialRows : null}
@@ -395,7 +416,11 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
           helperText={pricing ? (pricing.unitCost == null ? 'لا رصيد'
             : `المتوسط شامل الضريبة ${formatAmount(pricing.averageDiscountPercent ?? '0')}%`) : undefined} />
       </>}
+      <ReasonsPicker options={reasons.options} value={entry.reasonIds} onChange={setField('reasonIds')}
+        inputRef={reasonsRef} error={entryRow.errors.reasonIds} />
       <OkButton okRef={okRef} onClick={saveEntry} updating={existingLine != null} />
+      {againstInvoice && <WholeInvoiceButton api={doc.api} isNew={doc.isNew} options={reasons.options}
+        disabled={doc.headerUnsaved} onFill={fillWholeInvoice} />}
     </EntryRow>}
 
     <LinesGrid rows={lines} columnDefs={columnDefs} readOnly={isPosted} onEdit={editLine}
