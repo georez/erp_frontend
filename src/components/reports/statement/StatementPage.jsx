@@ -10,13 +10,13 @@ import ReportPageFrame from '../ReportPageFrame';
 import { monthToDate, useReportPage } from '../useReportPage';
 import StatementTable, { statementExport } from './StatementTable';
 
-/** One side of a summary pair: "مدين" or "دائن" over its amount (0.00 when it has none). */
+/** One side of a summary pair: "مدين" or "دائن" over its amount (0 when it has none). */
 function SideFigure({ side, amount }) {
   return <Box sx={{ minWidth: 110 }}>
     <Typography variant="caption" color="text.secondary">{side}</Typography>
     {/* Under its caption (the box is right to left); the number itself left to right, so a sign stays in front */}
     <Typography sx={{ fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' }}>
-      <bdi dir="ltr">{amount || '0.00'}</bdi>
+      <bdi dir="ltr">{amount || '0'}</bdi>
     </Typography>
   </Box>;
 }

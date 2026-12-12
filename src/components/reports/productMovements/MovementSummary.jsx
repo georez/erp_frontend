@@ -15,7 +15,7 @@ const WAREHOUSE_COLUMNS = [
   { name: 'free_quantity', label: 'متاح للبيع', inputType: 'number' },
   { name: 'serialized_quantity', label: 'منها بسيريال', inputType: 'number' },
   { name: 'average_discount_percent', label: 'متوسط خصم التكلفة بدون ضريبة %', inputType: 'number' },
-  { name: 'average_cost', label: 'متوسط تكلفة الوحدة', inputType: 'number' },
+  { name: 'average_cost', label: 'متوسط تكلفة الوحدة', inputType: 'number', format: 'amount' },
   { name: 'value', label: 'القيمة بالتكلفة', inputType: 'number', format: 'amount' },
   { name: 'public_value', label: 'القيمة بسعر الجمهور', inputType: 'number', format: 'amount' },
 ];

@@ -12,25 +12,36 @@ const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/;
 // Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, as an Arabic keyboard types them
 const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
 
+/** The decimals an amount is shown with at most: the backend keeps money to 7 (numeric(18, 7)). */
+export const AMOUNT_DECIMALS = 7;
+
+/** An amount as shown (formatAmount): rounded half up to AMOUNT_DECIMALS. */
+const shown = (value) => Big(String(value ?? '0')).setScale(AMOUNT_DECIMALS, RoundingMode.HALF_UP);
+
+/** The decimals a printout (components/print) shows its amounts with: piasters. */
+export const PRINTED_DECIMALS = 2;
+
+/** An amount as printed (formatPrintedAmount): rounded half up to piasters. */
+const printed = (value) => Big(String(value ?? '0')).setScale(PRINTED_DECIMALS, RoundingMode.HALF_UP);
+
 /**
- * What a printed document's total has beyond its net and VAT as printed (each to piasters, as formatAmount prints
- * them), so its totals column adds up: e.g. 10.005 + 1.005 print as 10.01 + 1.01 beside a total of 11.01, -0.01.
+ * What a printed document's total has beyond its net and VAT as printed (each to piasters, as formatPrintedAmount
+ * prints them), so its totals column adds up: e.g. 10.005 + 1.005 print as 10.01 + 1.01 beside a total of 11.01, -0.01.
  * Zero when the rounding doesn't show at piasters (26,893.356 + 598.50 printed as 27,491.86).
  *
  * @param {{ netTotal: string, vatTotal: string, total: string }} document
  * @returns {Big}
  */
 export function printedRounding(document) {
-  const printed = (value) => Big(value ?? '0').setScale(2, RoundingMode.HALF_UP);
   return printed(document.total).subtract(printed(document.netTotal)).subtract(printed(document.vatTotal));
 }
 
-/** An amount as financial statements show it: a negative one in parentheses, "(1,250.00)"; none for none. */
+/** An amount as financial statements show it: a negative one in parentheses, "(1,250.5)"; none for none. */
 export function formatStatementAmount(value) {
   if (value == null) {
     return '';
   }
-  const amount = Big(String(value));
+  const amount = shown(value);
   return amount.signum() < 0 ? `(${formatAmount(amount.negate().toPlainString())})` : formatAmount(value);
 }
 
@@ -64,9 +75,11 @@ export function formatDecimal(value) {
 }
 
 /**
- * A report cell's amount (decimal text, or a JSON number for small integers) rounded half up to two decimals, with
- * thousands separators: "1234.565" → "1,234.57", "7" → "7.00". Empty for an empty cell; anything that isn't a number
- * is shown as it is.
+ * An amount (decimal text, or a JSON number for small integers) as screens, report grids and exports show it (printouts
+ * show piasters: formatPrintedAmount): all
+ * its decimals up to AMOUNT_DECIMALS (rounded half up past them), without trailing zeros, with thousands separators:
+ * "1652.9135000" → "1,652.9135", "61900.5000000" → "61,900.5", "850.00" → "850", "0.0036" → "0.0036". Empty for
+ * none; anything that isn't a number is shown as it is.
  */
 export function formatAmount(value) {
   if (value === null || value === undefined || value === '') {
@@ -76,19 +89,23 @@ export function formatAmount(value) {
   if (!DECIMAL_TEXT.test(text)) {
     return text;
   }
-  const rounded = Big(text).setScale(2, RoundingMode.HALF_UP).toPlainString();
-  const [integer, fraction] = rounded.split('.');
-  return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
+  return formatDecimal(shown(text));
 }
 
 /**
- * An amount (decimal text) exactly, with every decimal it has but never fewer than two, and thousands separators:
- * "1652.9135000" → "1,652.9135", "850" → "850.00", "0.0036" → "0.0036".
+ * An amount as a printout (components/print) shows it (the journal entry's exactly: formatAmount): rounded half up to piasters, always two decimals, with
+ * thousands separators: "1234.565" → "1,234.57", "7" → "7.00". Empty for none; anything that isn't a number is shown
+ * as it is.
  */
-export function formatExactAmount(value) {
-  const number = Big(value);
-  const decimals = Math.max(number.stripTrailingZeros().scale(), 2);
-  const [integer, fraction] = number.setScale(decimals).toPlainString().split('.');
+export function formatPrintedAmount(value) {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+  const text = String(value);
+  if (!DECIMAL_TEXT.test(text)) {
+    return text;
+  }
+  const [integer, fraction] = printed(text).toPlainString().split('.');
   return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
 }
 

@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
 import { Big, RoundingMode } from 'bigdecimal.js';
-import { formatAmount, formatDecimal } from '@/utils/decimals';
+import { PRINTED_DECIMALS, formatDecimal, formatPrintedAmount } from '@/utils/decimals';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
@@ -20,7 +20,7 @@ export function Num({ value }) {
 
 /** An amount of money as printed: rounded half up to two decimals, read left to right: "5,499.98", "66.00". */
 export function Amount({ value }) {
-  return <bdi dir="ltr">{formatAmount(value)}</bdi>;
+  return <bdi dir="ltr">{formatPrintedAmount(value)}</bdi>;
 }
 
 /**
@@ -29,7 +29,7 @@ export function Amount({ value }) {
  * "0.00".
  */
 export function Balance({ value }) {
-  const rounded = Big(value).setScale(2, RoundingMode.HALF_UP);
+  const rounded = Big(value).setScale(PRINTED_DECIMALS, RoundingMode.HALF_UP);
   let side = '';
   if (rounded.signum() > 0) {
     side = ' مدين';

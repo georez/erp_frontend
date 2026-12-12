@@ -6,15 +6,15 @@ import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
 import { documentPageOf } from '@/utils/journalEntries';
 import { linkTarget } from '@/utils/reportutils';
-import { formatExactAmount } from '@/utils/decimals';
+import { formatAmount } from '@/utils/decimals';
 import PrintDocument, { Signatures } from './PrintDocument';
 
 // A line's party, by its account's subledger
 const PARTY_LABELS = { CUSTOMER: 'العميل', SUPPLIER: 'المورد' };
 
-/** An entry's amount as printed: exactly, as the books keep it, with at least two decimals ("1,652.9135", "850.00"). */
+/** An entry's amount as printed: exactly, as the books keep it, without trailing zeros ("1,652.9135", "850"). */
 function Exact({ value }) {
-  return <bdi dir="ltr">{formatExactAmount(value)}</bdi>;
+  return <bdi dir="ltr">{formatAmount(value)}</bdi>;
 }
 
 /** A debit or a credit as printed: empty for the side a line isn't on. */
