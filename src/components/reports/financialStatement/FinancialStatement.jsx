@@ -32,8 +32,11 @@ const STATEMENTS = {
 const TOTAL_ASSETS_SECTION = 3;
 const TOTAL_LIABILITIES_AND_EQUITY_SECTION = 12;
 
-/** How each kind of line looks: a section's heading, an account, a total under some lines, a step's result. */
-const LINE_STYLES = {
+/**
+ * How each kind of line looks: a section's heading, an account, a total under some lines, a step's result. Also the
+ * income statement per warehouse's (WarehouseIncomeStatement).
+ */
+export const LINE_STYLES = {
   heading: { fontWeight: 'bold', backgroundColor: 'action.hover' },
   account: {},
   total: { fontWeight: 'bold', borderTop: 1, borderTopColor: 'text.primary' },

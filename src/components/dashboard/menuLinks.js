@@ -46,6 +46,7 @@ export const MENU_MODULES = [
       reportPageLink('دليل الحسابات', 'chart-of-accounts', 'chartOfAccountsReport'),
       reportPageLink('ميزان المراجعة', 'trial-balance', 'trialBalanceReport'),
       reportPageLink('قائمة الدخل', 'income-statement', 'incomeStatementReport'),
+      reportPageLink('قائمة الدخل حسب المخزن', 'warehouse-income-statement', 'warehouseIncomeStatementReport'),
       reportPageLink('الميزانية', 'balance-sheet', 'balanceSheetReport'),
       pageLink('إقفال السنة', 'year-closing', ['GET /api/year-closings']),
       reportPageLink('كشف حساب', 'account-statement', 'accountStatementReport'),

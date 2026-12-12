@@ -50,6 +50,7 @@ function CashDocumentPrint({ kind, id }) {
           <tr><th>{kind.otherLabel}</th><td>{party?.name ?? voucher.accountName}</td></tr>
           {party && <tr><th>الحساب</th><td>{voucher.accountName}</td></tr>}
           <tr><th>{kind.cashLabel}</th><td>{voucher.cashAccountName}</td></tr>
+          {voucher.warehouseName && <tr><th>المخزن</th><td>{voucher.warehouseName}</td></tr>}
           {voucher.reference && <tr><th>المرجع</th><td><bdi dir="ltr">{voucher.reference}</bdi></td></tr>}
           {voucher.description && <tr><th>وذلك عن</th><td>{voucher.description}</td></tr>}
         </tbody>

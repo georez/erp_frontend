@@ -31,8 +31,9 @@ import { TextDateTimeField } from '@/components/ui/DateTimeFields';
  * The journal entry form: any journal entry with its lines, and manual entries made here.
  *
  * - A manual entry, for what no document posts: its header (when it takes effect, description) is saved as it's left,
- *   and its lines are entered one at a time: an account, the customer or supplier its control account needs, the
- *   amount on one side, a description. The first line's OK creates the draft. Posting needs it balanced; a posted
+ *   and its lines are entered one at a time: an account, the customer or supplier its control account needs, on an
+ *   income or expense account optionally the warehouse whose profit it counts in (none: general), the amount on one
+ *   side, a description. The first line's OK creates the draft. Posting needs it balanced; a posted
  *   manual entry never changes, and is cancelled by reversing it (عكس القيد).
  * - A document's entry (an invoice's, a return's...) is read-only here, with a link to its document.
  *
@@ -42,7 +43,9 @@ import { TextDateTimeField } from '@/components/ui/DateTimeFields';
 
 const EMPTY_HEADER = { description: '', entryDatetime: '' };
 // lineId: the line being changed, or null for a new one
-const EMPTY_ENTRY = { lineId: null, accountId: null, partyId: null, debit: '', credit: '', description: '' };
+const EMPTY_ENTRY = {
+  lineId: null, accountId: null, partyId: null, warehouseId: null, debit: '', credit: '', description: '',
+};
 
 // "2026-10-31T23:59:00" → "2026-10-31T23:59", as TextDateTimeField holds it
 const headerFrom = (loaded) => ({
@@ -69,8 +72,13 @@ function headerProblem(header) {
   return null;
 }
 
-/** The entry row's errors by field, and the line to send when it has none. */
-function checkEntry(entry, subledgerOf) {
+/**
+ * The entry row's errors by field, and the line to send when it has none.
+ *
+ * @param subledgerOf       an account's subledger, or null
+ * @param incomeStatementOf whether an account is an income or expense account (its line may name a warehouse)
+ */
+function checkEntry(entry, subledgerOf, incomeStatementOf) {
   const kind = partyKind(subledgerOf(entry.accountId));
   const amounts = checkLineAmounts(entry.debit, entry.credit);
   const errors = {
@@ -87,6 +95,7 @@ function checkEntry(entry, subledgerOf) {
     accountId: entry.accountId,
     customerId: kind === 'customer' ? entry.partyId : null,
     supplierId: kind === 'supplier' ? entry.partyId : null,
+    warehouseId: incomeStatementOf(entry.accountId) ? entry.warehouseId : null,
     debit: amounts.debit,
     credit: amounts.credit,
     description: entry.description.trim() || null,
@@ -99,6 +108,7 @@ const entryFromLine = (line) => ({
   lineId: line.id,
   accountId: line.accountId,
   partyId: line.customerId ?? line.supplierId,
+  warehouseId: line.warehouseId ?? null,
   debit: isNonZero(line.debit) ? line.debit : '',
   credit: isNonZero(line.credit) ? line.credit : '',
   description: line.description ?? '',
@@ -158,6 +168,7 @@ const gridColumns = ({ entry, period, readOnly, openLink, onDelete }) => {
         return <WindowLink target={target} openLink={openLink}>{data.partyName ?? target.title}</WindowLink>;
       },
     },
+    textColumn('warehouseName', 'المخزن', { flex: 1, minWidth: 110 }),
     textColumn('description', 'البيان', { flex: 2, minWidth: 140 }),
     oneSidedAmountColumn('debit', 'مدين'),
     oneSidedAmountColumn('credit', 'دائن'),
@@ -269,6 +280,7 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
   const accounts = useAccountOptions();
   const customers = useOptions('customers');
   const suppliers = useOptions('suppliers');
+  const warehouses = useOptions('warehouses');
   const permissions = usePermissions();
   const doc = useDocument({
     api: '/api/journal-entries', documentId: entryId, formId, formTitle, page: '/dashboard/journal-entry',
@@ -285,28 +297,36 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
 
   const accountRef = useRef(null);
   const partyRef = useRef(null);
+  const warehouseRef = useRef(null);
   const debitRef = useRef(null);
   const creditRef = useRef(null);
   const descriptionRef = useRef(null);
   const okRef = useRef(null);
 
   const lines = entry?.lines ?? [];
-  const subledgerOf = (accountId) => accounts.options.find((option) => option.value === accountId)?.subledger ?? null;
+  const accountOf = (accountId) => accounts.options.find((option) => option.value === accountId);
+  const subledgerOf = (accountId) => accountOf(accountId)?.subledger ?? null;
+  const incomeStatementOf = (accountId) => accountOf(accountId)?.incomeStatement === true;
   const kind = partyKind(subledgerOf(typed.accountId));
   const party = kind ? PARTIES[kind] : null;
   const partyOptions = kind === 'customer' ? customers.options : suppliers.options;
+  const takesWarehouse = incomeStatementOf(typed.accountId);
 
-  /** A new account: the party stays only if the new account takes the same kind of party. */
+  /**
+   * A new account: the party stays only if the new account takes the same kind of party, the warehouse only if it's an
+   * income or expense account too.
+   */
   const changeAccount = (accountId) => setEntry((previous) => ({
     ...previous,
     accountId,
     partyId: partyKind(subledgerOf(previous.accountId)) === partyKind(subledgerOf(accountId)) ? previous.partyId : null,
+    warehouseId: incomeStatementOf(accountId) ? previous.warehouseId : null,
   }));
 
   /** Sends the line (a new one, or the one being changed); the row is cleared at once for the next one. */
   const saveEntry = () => {
     const headerWarning = doc.isNew ? headerProblem(header) : null;
-    const { errors, line } = checkEntry(typed, subledgerOf);
+    const { errors, line } = checkEntry(typed, subledgerOf, incomeStatementOf);
     entryRow.setErrors({ ...errors, header: headerWarning });
     if (headerWarning || !line) {
       return;
@@ -372,10 +392,12 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
 
     {entry && <EntryOrigin entry={entry} openLink={openLink} onOpenEntry={openEntry} />}
 
-    <DocumentAlerts loadError={doc.loadError} optionsError={accounts.error ?? customers.error ?? suppliers.error}
+    <DocumentAlerts loadError={doc.loadError}
+      optionsError={accounts.error ?? customers.error ?? suppliers.error ?? warehouses.error}
       headerWarning={entryRow.errors.header} />
 
-    {editable && <EntryRow fieldRefs={[accountRef, partyRef, debitRef, creditRef, descriptionRef, okRef]}>
+    {editable && <EntryRow
+      fieldRefs={[accountRef, partyRef, warehouseRef, debitRef, creditRef, descriptionRef, okRef]}>
       <Box sx={{ flex: 2, minWidth: 170 }}>
         <Combobox {...COMBOBOX_PROPS} ref={accountRef} aria-label="الحساب" options={accounts.options}
           value={typed.accountId} placeholder="اختر الحساب…" onChange={changeAccount} />
@@ -386,6 +408,11 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
           value={typed.partyId} disabled={!party} placeholder={party ? `اختر ${party.label}…` : 'لا طرف لهذا الحساب'}
           onChange={setField('partyId')} />
         {entryRow.errors.partyId && <Typography variant="caption" color="error">{entryRow.errors.partyId}</Typography>}
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 130 }}>
+        <Combobox {...COMBOBOX_PROPS} ref={warehouseRef} aria-label="المخزن"
+          options={takesWarehouse ? warehouses.options : []} value={typed.warehouseId} disabled={!takesWarehouse}
+          placeholder={takesWarehouse ? 'عام (بدون مخزن)' : 'لا مخزن لهذا الحساب'} onChange={setField('warehouseId')} />
       </Box>
       <EntryField label="مدين" kind="decimal" value={typed.debit} onChange={setField('debit')} inputRef={debitRef}
         error={entryRow.errors.debit} />
