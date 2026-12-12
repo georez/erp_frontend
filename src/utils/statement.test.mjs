@@ -22,8 +22,8 @@ test('a statement with only its opening row closes where it opens', () => {
 });
 
 test('a balance in two columns: debit when positive, credit when negative', () => {
-  assert.deepEqual(balanceColumns('1300.1'), { debit: '1,300.10', credit: '' });
-  assert.deepEqual(balanceColumns('-200.1'), { debit: '', credit: '200.10' });
+  assert.deepEqual(balanceColumns('1300.1'), { debit: '1,300.1', credit: '' });
+  assert.deepEqual(balanceColumns('-200.1'), { debit: '', credit: '200.1' });
   assert.deepEqual(balanceColumns('0'), { debit: '', credit: '' });
   assert.deepEqual(balanceColumns(null), { debit: '', credit: '' });
 });

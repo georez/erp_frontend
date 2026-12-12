@@ -6,15 +6,15 @@ import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
 import { documentPageOf } from '@/utils/journalEntries';
 import { linkTarget } from '@/utils/reportutils';
-import { formatExactAmount } from '@/utils/decimals';
+import { formatAmount } from '@/utils/decimals';
 import PrintDocument, { Signatures } from './PrintDocument';
 
 // A line's party, by its account's subledger
 const PARTY_LABELS = { CUSTOMER: 'العميل', SUPPLIER: 'المورد' };
 
-/** An entry's amount as printed: exactly, as the books keep it, with at least two decimals ("1,652.9135", "850.00"). */
+/** An entry's amount as printed: exactly, as the books keep it, without trailing zeros ("1,652.9135", "850"). */
 function Exact({ value }) {
-  return <bdi dir="ltr">{formatExactAmount(value)}</bdi>;
+  return <bdi dir="ltr">{formatAmount(value)}</bdi>;
 }
 
 /** A debit or a credit as printed: empty for the side a line isn't on. */
@@ -33,7 +33,7 @@ function originOf(entry) {
 
 /**
  * A journal entry's printout (GET /api/journal-entries/{id}), manual or a document's: each line's account with its
- * customer or supplier, its description, and its debit or credit, then the totals. A draft is marked مسودة; an entry
+ * customer or supplier and the warehouse whose profit it counts in, its description, and its debit or credit, then the totals. A draft is marked مسودة; an entry
  * that was reversed معكوس, with the entry that reversed it.
  */
 export default function JournalEntryPrint({ id }) {
@@ -70,6 +70,7 @@ export default function JournalEntryPrint({ id }) {
             <td>
               {line.accountName}
               {line.partyName && <div className="line-party">{PARTY_LABELS[line.subledger]}: {line.partyName}</div>}
+              {line.warehouseName && <div className="line-party">المخزن: {line.warehouseName}</div>}
             </td>
             <td>{line.description}</td>
             <td className="number">{side(line.debit)}</td>

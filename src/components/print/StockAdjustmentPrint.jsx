@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
-import { formatAmount, formatDecimal } from '@/utils/decimals';
+import { formatDecimal, formatPrintedAmount } from '@/utils/decimals';
 import { formatExpiry } from '@/utils/expiryDates';
 import PrintDocument, { Amount, Num, Signatures } from './PrintDocument';
 
@@ -16,7 +16,7 @@ function Signed({ value, amount = false }) {
   if (value == null) {
     return '—';
   }
-  const text = amount ? formatAmount(value) : formatDecimal(Big(value));
+  const text = amount ? formatPrintedAmount(value) : formatDecimal(Big(value));
   return <bdi dir="ltr">{Big(value).signum() > 0 ? `+${text}` : text}</bdi>;
 }
 

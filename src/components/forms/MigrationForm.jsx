@@ -9,7 +9,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useContext, useRef, useState } from 'react';
 import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { formatExactAmount } from '@/utils/decimals';
+import { formatAmount } from '@/utils/decimals';
 import { errorMessageFromBody } from '@/utils/errorMessages';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { linkTarget } from '@/utils/reportutils';
@@ -331,7 +331,7 @@ function OpeningBalancesPanel() {
       <Typography sx={{ fontWeight: 'bold' }}>حساب {account.accountName}</Typography>
       <Typography>
         الرصيد من المرحّل:{' '}
-        <b><bdi dir="ltr">{formatExactAmount(balance.abs().toPlainString())}</bdi></b>
+        <b><bdi dir="ltr">{formatAmount(balance.abs().toPlainString())}</bdi></b>
         {balance.signum() > 0 && ' مدين'}{balance.signum() < 0 && ' دائن'}
       </Typography>
       <Button size="small" disabled={sending} onClick={() => mutate()}>تحديث</Button>

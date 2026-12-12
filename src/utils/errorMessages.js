@@ -101,6 +101,9 @@ export const ERROR_MESSAGES = Object.freeze({
   LINE_ACCOUNT_TAKES_NO_SUPPLIER: 'السطر {line}: الحساب "{accountName}" (رقم {accountId}) لا يُحدَّد له مورد',
   LINE_NEEDS_SUPPLIER: 'السطر {line}: حدّد المورد للحساب "{accountName}" (رقم {accountId})',
   LINE_SUPPLIER_NOT_FOUND: 'السطر {line}: المورد رقم {supplierId} غير موجود',
+  LINE_ACCOUNT_TAKES_NO_WAREHOUSE:
+    'السطر {line}: الحساب "{accountName}" (رقم {accountId}) لا يُحدَّد له مخزن؛ المخزن لحسابات الإيرادات والمصروفات فقط',
+  LINE_WAREHOUSE_NOT_FOUND: 'السطر {line}: المخزن رقم {warehouseId} غير موجود',
   ENTRY_NOT_FOUND: 'القيد رقم {entryId} غير موجود',
   ENTRY_NO_AMOUNTS: 'القيد رقم {entryId} ليس به مبالغ',
   ENTRY_NOT_BALANCED: 'القيد رقم {entryId} غير متوازن: المدين {debit} والدائن {credit}',
@@ -199,6 +202,7 @@ export const ERROR_MESSAGES = Object.freeze({
   CASH_DOCUMENT_SAME_ACCOUNT: 'لا يمكن أن يكون الحساب هو نفسه الخزينة أو البنك',
   CASH_DOCUMENT_AMOUNT_INVALID: 'المبلغ يجب أن يكون أكبر من صفر، وبحد أقصى رقمين عشريين',
   CASH_DOCUMENT_REFERENCE_TOO_LONG: 'رقم المرجع أطول من المسموح (الحد الأقصى {maxLength} حرف)',
+  CASH_DOCUMENT_WAREHOUSE_NOT_ALLOWED: 'يُحدَّد المخزن لحسابات الإيرادات والمصروفات فقط',
   PAYMENT_NOT_FOUND: 'سند الصرف رقم {paymentId} غير موجود',
   PAYMENT_POSTED: 'سند الصرف رقم {paymentId} مُرحَّل ولا يمكن تعديله؛ صحّحه بعكس السند',
   PAYMENT_NOT_POSTED: 'سند الصرف رقم {paymentId} مسودة؛ عدّله أو احذفه بدلاً من عكسه',

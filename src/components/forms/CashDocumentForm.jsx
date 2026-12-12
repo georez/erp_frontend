@@ -30,12 +30,13 @@ import { TextDateTimeField } from '@/components/ui/DateTimeFields';
  * The form of a payment or a receipt (PaymentForm, ReceiptForm): money moving between a cash box or bank account and any
  * other account. It has no lines: all of it is in the form. The first save creates the draft; after that a field is
  * saved when it's left, and a choice when it's made. A posted document never changes, and is cancelled by reversing it
- * (عكس السند). The list of cash accounts shows what's in each.
+ * (عكس السند). The list of cash accounts shows what's in each. To an income or expense account, it may name the
+ * warehouse whose profit it counts in (none: general); the cash line never counts for one.
  */
 
 const EMPTY_HEADER = {
-  cashAccountId: null, accountId: null, customerId: null, supplierId: null, amount: '', documentDatetime: '',
-  reference: '', description: '',
+  cashAccountId: null, accountId: null, customerId: null, supplierId: null, warehouseId: null, amount: '',
+  documentDatetime: '', reference: '', description: '',
 };
 
 // "2026-10-31T23:59:00" → "2026-10-31T23:59", as TextDateTimeField holds it
@@ -44,6 +45,7 @@ const headerFrom = (loaded) => ({
   accountId: loaded.accountId,
   customerId: loaded.customerId,
   supplierId: loaded.supplierId,
+  warehouseId: loaded.warehouseId ?? null,
   amount: loaded.amount,
   documentDatetime: loaded.documentDatetime ? loaded.documentDatetime.slice(0, 16) : '',
   reference: loaded.reference ?? '',
@@ -54,6 +56,7 @@ const headerBody = (header) => ({
   accountId: header.accountId,
   customerId: header.customerId,
   supplierId: header.supplierId,
+  warehouseId: header.warehouseId,
   amount: normalizeDecimalText(header.amount),
   documentDatetime: header.documentDatetime || null,
   reference: header.reference.trim() || null,
@@ -131,6 +134,7 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
   const accounts = useAccountOptions();
   const customers = useOptions('customers');
   const suppliers = useOptions('suppliers');
+  const warehouses = useOptions('warehouses');
   const confirm = useConfirm();
   const permissions = usePermissions();
   const doc = useDocument({
@@ -144,14 +148,19 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
   const cashRef = useRef(null);
   const accountRef = useRef(null);
   const partyRef = useRef(null);
+  const warehouseRef = useRef(null);
   const amountRef = useRef(null);
   const datetimeRef = useRef(null);
   const referenceRef = useRef(null);
   const descriptionRef = useRef(null);
   const saveRef = useRef(null);
-  const fieldRefs = [cashRef, accountRef, partyRef, amountRef, datetimeRef, referenceRef, descriptionRef, saveRef];
+  const fieldRefs = [cashRef, accountRef, partyRef, warehouseRef, amountRef, datetimeRef, referenceRef, descriptionRef,
+    saveRef];
 
-  const subledgerOf = (accountId) => accounts.options.find((option) => option.value === accountId)?.subledger ?? null;
+  const accountOf = (accountId) => accounts.options.find((option) => option.value === accountId);
+  const subledgerOf = (accountId) => accountOf(accountId)?.subledger ?? null;
+  const incomeStatementOf = (accountId) => accountOf(accountId)?.incomeStatement === true;
+  const takesWarehouse = incomeStatementOf(header.accountId);
   const kind = partyKind(subledgerOf(header.accountId));
   const partyOptions = kind === 'customer' ? customers.options : suppliers.options;
   const partyId = kind === 'customer' ? header.customerId : header.supplierId;
@@ -180,13 +189,17 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
     saveIfComplete({ ...header, ...changes });
   };
 
-  /** A new account: its party stays only if the new account takes the same kind of party. */
+  /**
+   * A new account: its party stays only if the new account takes the same kind of party, its warehouse only if it's an
+   * income or expense account too.
+   */
   const changeAccount = (accountId) => {
     const nextKind = partyKind(subledgerOf(accountId));
     choose({
       accountId,
       customerId: nextKind === 'customer' ? header.customerId : null,
       supplierId: nextKind === 'supplier' ? header.supplierId : null,
+      warehouseId: incomeStatementOf(accountId) ? header.warehouseId : null,
     });
   };
 
@@ -236,7 +249,7 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
     {doc.isPosted && <DocumentOrigin document={cashDocument} openLink={openLink} />}
 
     <DocumentAlerts loadError={doc.loadError}
-      optionsError={cashAccounts.error ?? accounts.error ?? customers.error ?? suppliers.error}
+      optionsError={cashAccounts.error ?? accounts.error ?? customers.error ?? suppliers.error ?? warehouses.error}
       headerWarning={balanceWarning} />
 
     <Box onKeyDown={(event) => moveOnEnter(event, fieldRefs)} sx={{
@@ -255,6 +268,12 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
         <Combobox {...COMBOBOX_PROPS} ref={partyRef} aria-labelledby={`${formId}-party`} options={kind ? partyOptions : []}
           value={partyId} disabled={!editable || !kind} onChange={changeParty}
           placeholder={kind ? `اختر ${PARTY_LABELS[kind]}…` : 'لا طرف لهذا الحساب'} />
+      </Field>
+      <Field id={`${formId}-warehouse`} label="المخزن">
+        <Combobox {...COMBOBOX_PROPS} clearable ref={warehouseRef} aria-labelledby={`${formId}-warehouse`}
+          options={takesWarehouse ? warehouses.options : []} value={header.warehouseId}
+          disabled={!editable || !takesWarehouse} onChange={(warehouseId) => choose({ warehouseId })}
+          placeholder={takesWarehouse ? 'عام (بدون مخزن)' : 'لا مخزن لهذا الحساب'} />
       </Field>
       <Field id={`${formId}-amount`} label="المبلغ" error={shownErrors.amount}>
         <TextField size="small" fullWidth value={header.amount} disabled={!editable} inputRef={amountRef}

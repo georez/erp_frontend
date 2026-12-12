@@ -27,7 +27,7 @@ test('a tree name moves in by its depth and a zero amount is left empty', () => 
 });
 
 test('values are printed as the app shows them', () => {
-  assert.equal(printedValue('1234.5', 'amount'), '1,234.50');
+  assert.equal(printedValue('1234.5000000', 'amount'), '1,234.5');
   assert.equal(printedValue('2026-12-01', 'date'), '01/12/2026');
   assert.equal(printedValue('2026-12-01T13:45:10', 'datetime'), '01/12/2026 13:45');
   assert.equal(printedValue(true, 'boolean'), 'نعم');
@@ -70,8 +70,8 @@ test('the printout escapes its texts and puts the total row in the table foot', 
   }, 'شركة الاختبار');
   assert.ok(html.includes('<h1>تقرير &lt;المبيعات&gt;</h1>'));
   assert.ok(html.includes('العميل: &quot;أ&quot; &amp; ب'));
-  assert.ok(html.includes('<td>&lt;b&gt;</td><td class="n">10.00</td>'));
-  assert.ok(html.includes('<tfoot><tr><td>الإجمالي</td><td class="n">10.00</td></tr></tfoot>'));
+  assert.ok(html.includes('<td>&lt;b&gt;</td><td class="n">10</td>'));
+  assert.ok(html.includes('<tfoot><tr><td>الإجمالي</td><td class="n">10</td></tr></tfoot>'));
   assert.ok(html.includes('content: "تقرير \\3c المبيعات>'), 'the CSS string can\'t end the style element');
   assert.ok(html.includes('شركة الاختبار'));
 });
