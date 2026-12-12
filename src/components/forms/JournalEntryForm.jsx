@@ -410,7 +410,7 @@ export default function JournalEntryForm({ formId, formTitle, entryId }) {
         {entryRow.errors.partyId && <Typography variant="caption" color="error">{entryRow.errors.partyId}</Typography>}
       </Box>
       <Box sx={{ flex: 1, minWidth: 130 }}>
-        <Combobox {...COMBOBOX_PROPS} ref={warehouseRef} aria-label="المخزن"
+        <Combobox {...COMBOBOX_PROPS} clearable ref={warehouseRef} aria-label="المخزن"
           options={takesWarehouse ? warehouses.options : []} value={typed.warehouseId} disabled={!takesWarehouse}
           placeholder={takesWarehouse ? 'عام (بدون مخزن)' : 'لا مخزن لهذا الحساب'} onChange={setField('warehouseId')} />
       </Box>

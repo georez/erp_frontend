@@ -270,7 +270,7 @@ export function CashDocumentForm({ kind: documentKind, formId, formTitle, docume
           placeholder={kind ? `اختر ${PARTY_LABELS[kind]}…` : 'لا طرف لهذا الحساب'} />
       </Field>
       <Field id={`${formId}-warehouse`} label="المخزن">
-        <Combobox {...COMBOBOX_PROPS} ref={warehouseRef} aria-labelledby={`${formId}-warehouse`}
+        <Combobox {...COMBOBOX_PROPS} clearable ref={warehouseRef} aria-labelledby={`${formId}-warehouse`}
           options={takesWarehouse ? warehouses.options : []} value={header.warehouseId}
           disabled={!editable || !takesWarehouse} onChange={(warehouseId) => choose({ warehouseId })}
           placeholder={takesWarehouse ? 'عام (بدون مخزن)' : 'لا مخزن لهذا الحساب'} />
