@@ -33,7 +33,7 @@ function originOf(entry) {
 
 /**
  * A journal entry's printout (GET /api/journal-entries/{id}), manual or a document's: each line's account with its
- * customer or supplier, its description, and its debit or credit, then the totals. A draft is marked مسودة; an entry
+ * customer or supplier and the warehouse whose profit it counts in, its description, and its debit or credit, then the totals. A draft is marked مسودة; an entry
  * that was reversed معكوس, with the entry that reversed it.
  */
 export default function JournalEntryPrint({ id }) {
@@ -70,6 +70,7 @@ export default function JournalEntryPrint({ id }) {
             <td>
               {line.accountName}
               {line.partyName && <div className="line-party">{PARTY_LABELS[line.subledger]}: {line.partyName}</div>}
+              {line.warehouseName && <div className="line-party">المخزن: {line.warehouseName}</div>}
             </td>
             <td>{line.description}</td>
             <td className="number">{side(line.debit)}</td>
