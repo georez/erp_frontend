@@ -3,25 +3,20 @@ import assert from 'node:assert/strict';
 import { Big } from 'bigdecimal.js';
 import {
   formatDecimal, normalizeDecimalText, parseDecimal, parsePercent, parseWholeUnits,
-  formatAmount, formatPrintedAmount, formatStatementAmount, printedRounding,
+  formatAmount, formatInvoiceAmount, formatStatementAmount, invoiceRounded,
 } from './decimals.js';
 
-test('a printout shows the rounding its printed net and VAT need to add up to its total', () => {
-  const rounding = (netTotal, vatTotal, total) => printedRounding({ netTotal, vatTotal, total }).toPlainString();
-  assert.equal(rounding('10.0050000', '1.0050000', '11.01'), '-0.01', '10.01 + 1.01 printed beside 11.01');
-  assert.equal(rounding('26893.3560000', '598.5000000', '27491.86'), '0.00', 'adds up as printed');
-  assert.equal(rounding('2683.9890000', '0.0000000', '2683.99'), '0.00');
-});
-
-test('printed amounts: piasters, rounded half up, always two decimals, with thousands separators', () => {
-  assert.equal(formatPrintedAmount('1234.565'), '1,234.57');
-  assert.equal(formatPrintedAmount('1436.8271667'), '1,436.83');
-  assert.equal(formatPrintedAmount('7'), '7.00');
-  assert.equal(formatPrintedAmount(7), '7.00', 'a JSON number');
-  assert.equal(formatPrintedAmount('0.004'), '0.00');
-  assert.equal(formatPrintedAmount('-1234567.5'), '-1,234,567.50');
-  assert.equal(formatPrintedAmount(null), '');
-  assert.equal(formatPrintedAmount('n/a'), 'n/a');
+test("an invoice's amounts: rounded half up to piasters, then without trailing zeros, with thousands separators", () => {
+  assert.equal(formatInvoiceAmount('1234.565'), '1,234.57');
+  assert.equal(formatInvoiceAmount('1436.8271667'), '1,436.83');
+  assert.equal(formatInvoiceAmount('61900.5000000'), '61,900.5');
+  assert.equal(formatInvoiceAmount('850.00'), '850');
+  assert.equal(formatInvoiceAmount(7), '7', 'a JSON number');
+  assert.equal(formatInvoiceAmount('0.004'), '0');
+  assert.equal(formatInvoiceAmount('-1234567.5'), '-1,234,567.5');
+  assert.equal(formatInvoiceAmount(null), '');
+  assert.equal(formatInvoiceAmount('n/a'), 'n/a');
+  assert.equal(invoiceRounded('-0.005').toPlainString(), '-0.01', 'half away from zero, as the backend rounds');
 });
 
 test('parses plain decimal text, and nothing else', () => {

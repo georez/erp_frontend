@@ -437,8 +437,6 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
       <Total label="التكلفة بدون ضريبة" value={salesReturn ? salesReturn.stockValue : '0'} />
       <Total label="الصافي بدون ضريبة" value={salesReturn?.netTotal ?? '0'} />
       <Total label="الضريبة" value={salesReturn?.vatTotal ?? '0'} />
-      {salesReturn && isNonZero(salesReturn.roundingDifference) &&
-        <Total label="فرق التقريب" value={salesReturn.roundingDifference} />}
       <Total label="الإجمالي" value={salesReturn?.total ?? '0'} strong />
     </DocumentActions>
   </DocumentWindow>;

@@ -389,8 +389,6 @@ export default function PurchaseReturnForm({ formId, formTitle, returnId }) {
       <Total label="فرق السعر" value={purchaseReturn ? purchaseReturn.priceDifference : '0'} />
       <Total label="الصافي بدون ضريبة" value={purchaseReturn?.netTotal ?? '0'} />
       <Total label="الضريبة" value={purchaseReturn?.vatTotal ?? '0'} />
-      {purchaseReturn && isNonZero(purchaseReturn.roundingDifference) &&
-        <Total label="فرق التقريب" value={purchaseReturn.roundingDifference} />}
       <Total label="الإجمالي" value={purchaseReturn?.total ?? '0'} strong />
     </DocumentActions>
   </DocumentWindow>;

@@ -540,8 +540,6 @@ export default function PurchaseInvoiceForm({ formId, formTitle, invoiceId }) {
       onPrint={invoice ? () => openPrintout('purchase-invoice', invoice.id) : undefined}>
       <Total label="الصافي بدون ضريبة" value={invoice?.netTotal ?? '0'} />
       <Total label="الضريبة" value={invoice?.vatTotal ?? '0'} />
-      {invoice && isNonZero(invoice.roundingDifference) &&
-        <Total label="فرق التقريب" value={invoice.roundingDifference} />}
       <Total label="الإجمالي" value={invoice?.total ?? '0'} strong />
     </DocumentActions>
   </DocumentWindow>;

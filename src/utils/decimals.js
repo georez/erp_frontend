@@ -18,23 +18,11 @@ export const AMOUNT_DECIMALS = 7;
 /** An amount as shown (formatAmount): rounded half up to AMOUNT_DECIMALS. */
 const shown = (value) => Big(String(value ?? '0')).setScale(AMOUNT_DECIMALS, RoundingMode.HALF_UP);
 
-/** The decimals a printout (components/print) shows its amounts with: piasters. */
-export const PRINTED_DECIMALS = 2;
+/** The decimals an invoice's printout (sales, purchases and their returns) shows its amounts with at most: piasters. */
+export const INVOICE_DECIMALS = 2;
 
-/** An amount as printed (formatPrintedAmount): rounded half up to piasters. */
-const printed = (value) => Big(String(value ?? '0')).setScale(PRINTED_DECIMALS, RoundingMode.HALF_UP);
-
-/**
- * What a printed document's total has beyond its net and VAT as printed (each to piasters, as formatPrintedAmount
- * prints them), so its totals column adds up: e.g. 10.005 + 1.005 print as 10.01 + 1.01 beside a total of 11.01, -0.01.
- * Zero when the rounding doesn't show at piasters (26,893.356 + 598.50 printed as 27,491.86).
- *
- * @param {{ netTotal: string, vatTotal: string, total: string }} document
- * @returns {Big}
- */
-export function printedRounding(document) {
-  return printed(document.total).subtract(printed(document.netTotal)).subtract(printed(document.vatTotal));
-}
+/** An amount as an invoice prints it (formatInvoiceAmount): rounded half up to piasters. */
+export const invoiceRounded = (value) => Big(String(value ?? '0')).setScale(INVOICE_DECIMALS, RoundingMode.HALF_UP);
 
 /** An amount as financial statements show it: a negative one in parentheses, "(1,250.5)"; none for none. */
 export function formatStatementAmount(value) {
@@ -75,9 +63,9 @@ export function formatDecimal(value) {
 }
 
 /**
- * An amount (decimal text, or a JSON number for small integers) as screens, report grids and exports show it (printouts
- * show piasters: formatPrintedAmount): all
- * its decimals up to AMOUNT_DECIMALS (rounded half up past them), without trailing zeros, with thousands separators:
+ * An amount (decimal text, or a JSON number for small integers) as screens, report grids, exports and the printouts
+ * show it (an invoice's printout rounds to piasters: formatInvoiceAmount): all its decimals up to AMOUNT_DECIMALS
+ * (rounded half up past them), without trailing zeros, with thousands separators:
  * "1652.9135000" → "1,652.9135", "61900.5000000" → "61,900.5", "850.00" → "850", "0.0036" → "0.0036". Empty for
  * none; anything that isn't a number is shown as it is.
  */
@@ -93,11 +81,12 @@ export function formatAmount(value) {
 }
 
 /**
- * An amount as a printout (components/print) shows it (the journal entry's exactly: formatAmount): rounded half up to piasters, always two decimals, with
- * thousands separators: "1234.565" → "1,234.57", "7" → "7.00". Empty for none; anything that isn't a number is shown
- * as it is.
+ * An amount as an invoice's printout shows it (sales and purchase invoices and their returns; other printouts show
+ * amounts as formatAmount does): rounded half up to piasters, then without trailing zeros, with thousands separators:
+ * "1234.565" → "1,234.57", "61900.5" → "61,900.5", "850.00" → "850", "0.004" → "0". Empty for none; anything that
+ * isn't a number is shown as it is.
  */
-export function formatPrintedAmount(value) {
+export function formatInvoiceAmount(value) {
   if (value === null || value === undefined || value === '') {
     return '';
   }
@@ -105,8 +94,7 @@ export function formatPrintedAmount(value) {
   if (!DECIMAL_TEXT.test(text)) {
     return text;
   }
-  const [integer, fraction] = printed(text).toPlainString().split('.');
-  return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
+  return formatDecimal(invoiceRounded(text));
 }
 
 const WHOLE_NUMBER = /^\d+$/;

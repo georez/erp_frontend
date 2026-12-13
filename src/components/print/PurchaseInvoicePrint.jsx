@@ -18,7 +18,7 @@ export default function PurchaseInvoicePrint({ id }) {
   const invoice = data?.invoice;
   const hasVat = invoice != null && hasVatLines(invoice.lines);
 
-  return <PrintDocument title="فاتورة مشتريات" number={invoice?.id ?? null} error={error}
+  return <PrintDocument invoice title="فاتورة مشتريات" number={invoice?.id ?? null} error={error}
     mark={invoice != null && invoice.status !== 'POSTED' ? 'مسودة' : null}
     party={{ label: 'المورد', contact: data?.supplier }}
     details={invoice ? [

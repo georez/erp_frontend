@@ -19,7 +19,7 @@ export default function SalesInvoicePrint({ id }) {
   const soldLines = invoice?.lines.filter((line) => line.quantity !== '0') ?? [];
   const hasVat = invoice != null && hasVatLines(soldLines);
 
-  return <PrintDocument title="فاتورة مبيعات" number={invoice?.id ?? null} error={error}
+  return <PrintDocument invoice title="فاتورة مبيعات" number={invoice?.id ?? null} error={error}
     mark={invoice != null && invoice.status !== 'POSTED' ? 'مسودة' : null}
     party={{ label: 'العميل', contact: data?.customer }}
     details={invoice ? [

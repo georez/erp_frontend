@@ -3,8 +3,8 @@
 import useSWR from 'swr';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
-import { Big, RoundingMode } from 'bigdecimal.js';
-import { PRINTED_DECIMALS, formatDecimal, formatPrintedAmount } from '@/utils/decimals';
+import { Big } from 'bigdecimal.js';
+import { formatAmount, formatDecimal, formatInvoiceAmount, invoiceRounded } from '@/utils/decimals';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
@@ -18,25 +18,40 @@ export function Num({ value }) {
   return <bdi dir="ltr">{formatDecimal(Big(value))}</bdi>;
 }
 
-/** An amount of money as printed: rounded half up to two decimals, read left to right: "5,499.98", "66.00". */
+/**
+ * Whether the printout is an invoice's (sales and purchase invoices and their returns): PrintDocument's invoice. An
+ * invoice prints its amounts in piasters; other printouts print them exactly.
+ */
+const InvoiceAmounts = createContext(false);
+
+/**
+ * An amount of money as printed, read left to right, without trailing zeros: on an invoice rounded half up to piasters
+ * ("5,499.98", "66"); on other printouts exactly ("12.3456789"), a long one free to break at its decimal point
+ * rather than run out of its column.
+ */
 export function Amount({ value }) {
-  return <bdi dir="ltr">{formatPrintedAmount(value)}</bdi>;
+  const invoice = useContext(InvoiceAmounts);
+  if (invoice) {
+    return <bdi dir="ltr">{formatInvoiceAmount(value)}</bdi>;
+  }
+  const [integer, fraction] = formatAmount(value).split('.');
+  return <bdi dir="ltr">{integer}{fraction && <><wbr />.{fraction}</>}</bdi>;
 }
 
 /**
- * A customer's or supplier's balance as printed (debits less credits, as their statement keeps it): rounded to two
- * decimals, without a sign, then the side it's on: "1,200.00 مدين" (they owe it), "94,854.60 دائن" (it's owed to them),
- * "0.00".
+ * A customer's or supplier's balance as printed (debits less credits, as their statement keeps it): as an amount is
+ * (Amount), without a sign, then the side it's on: "1,200 مدين" (they owe it), "94,854.6 دائن" (it's owed to them), "0".
  */
 export function Balance({ value }) {
-  const rounded = Big(value).setScale(PRINTED_DECIMALS, RoundingMode.HALF_UP);
+  const invoice = useContext(InvoiceAmounts);
+  const shown = invoice ? invoiceRounded(value) : Big(value);
   let side = '';
-  if (rounded.signum() > 0) {
+  if (shown.signum() > 0) {
     side = ' مدين';
-  } else if (rounded.signum() < 0) {
+  } else if (shown.signum() < 0) {
     side = ' دائن';
   }
-  return <><Amount value={rounded.abs().toPlainString()} />{side}</>;
+  return <><Amount value={shown.abs().toPlainString()} />{side}</>;
 }
 
 /**
@@ -115,8 +130,10 @@ function Labelled({ label, number }) {
  *                document without one (a payment of an expense)
  * @param details [{ label, value }]: the date, the warehouse...
  * @param error   the document's loading error, shown instead of it
+ * @param invoice whether it's an invoice's printout (sales and purchase invoices and their returns): its amounts in
+ *                piasters (Amount); other printouts' are exact
  */
-export default function PrintDocument({ title, number, mark, party, details = [], error, children }) {
+export default function PrintDocument({ title, number, mark, party, details = [], error, invoice = false, children }) {
   const { data: company, error: companyError } = useSWR(SETTINGS_URL, fetchJson, { revalidateOnFocus: false });
   const [logoSettled, setLogoSettled] = useState(false);
   const [watermarkSettled, setWatermarkSettled] = useState(false);
@@ -163,7 +180,7 @@ export default function PrintDocument({ title, number, mark, party, details = []
   const contact = party?.contact;
   const footer = [`${title} رقم ${number}`, contact?.name, 'صفحة '].filter(Boolean).join(' - ');
 
-  return <PrintHolds.Provider value={holds}>
+  return <PrintHolds.Provider value={holds}><InvoiceAmounts.Provider value={invoice}>
     <div className="toolbar no-print">
       <button type="button" onClick={() => window.print()}>طباعة</button>
       <span className="hint">ورق A5 طولي؛ ألغِ &quot;الرؤوس والتذييلات&quot; في إعدادات الطباعة</span>
@@ -174,7 +191,7 @@ export default function PrintDocument({ title, number, mark, party, details = []
       content: "${cssString(footer)}" counter(page) " من " counter(pages);
       font-family: var(--font-cairo), sans-serif; font-size: 7.5pt; color: #555; } }`}</style>
 
-    <div className="sheet">
+    <div className={invoice ? 'sheet' : 'sheet exact-amounts'}>
       {company.hasWatermark &&
         // eslint-disable-next-line @next/next/no-img-element -- the backend's image, not a static one
         <img className="watermark-image" src={WATERMARK_URL} alt="" aria-hidden="true"
@@ -227,5 +244,5 @@ export default function PrintDocument({ title, number, mark, party, details = []
 
       {company.printNote && <p className="print-note">{company.printNote}</p>}
     </div>
-  </PrintHolds.Provider>;
+  </InvoiceAmounts.Provider></PrintHolds.Provider>;
 }

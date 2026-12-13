@@ -4,19 +4,22 @@ import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
-import { formatDecimal, formatPrintedAmount } from '@/utils/decimals';
+import { formatDecimal } from '@/utils/decimals';
 import { formatExpiry } from '@/utils/expiryDates';
 import PrintDocument, { Amount, Num, Signatures } from './PrintDocument';
 
 /**
- * A gain or a loss as printed, with its sign: "+3", "-2", "0"; an amount rounded to two decimals ("+45.00"). "—" for
- * none (a value a draft can't work out yet).
+ * A gain or a loss as printed, with its sign: "+3", "-2", "0"; an amount as Amount prints it ("+45.125"). "—" for none
+ * (a value a draft can't work out yet).
  */
 function Signed({ value, amount = false }) {
   if (value == null) {
     return '—';
   }
-  const text = amount ? formatPrintedAmount(value) : formatDecimal(Big(value));
+  if (amount) {
+    return <bdi dir="ltr">{Big(value).signum() > 0 && '+'}<Amount value={value} /></bdi>;
+  }
+  const text = formatDecimal(Big(value));
   return <bdi dir="ltr">{Big(value).signum() > 0 ? `+${text}` : text}</bdi>;
 }
 

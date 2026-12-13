@@ -269,6 +269,8 @@ export const ERROR_MESSAGES = Object.freeze({
   RETURN_REASON_NAME_FIXED: 'سبب الإرجاع "{name}" مستخدم في سطور مرتجعات، ولا يمكن تغيير نصه',
   RETURN_NEEDS_INVOICE: 'إرجاع الفاتورة كاملة يكون لمرتجع على فاتورة؛ المرتجع رقم {returnId} ليس على فاتورة',
   RETURN_INVOICE_NOTHING_LEFT: 'لم يبقَ من الفاتورة رقم {invoiceId} ما يمكن إرجاعه',
+  RETURN_NET_BELOW_ZERO:
+    'لا يمكن إرجاع هذه الكمية من التشغيلة "{batchNumber}" للصنف "{productName}": نصيبها من ضريبة الفاتورة أكبر من نصيبها مما دُفع فيها، فيصبح صافيها أقل من صفر. أرجعها مع كمية أكبر',
   SALES_RETURN_NOT_FOUND: 'مرتجع المبيعات رقم {returnId} غير موجود',
   SALES_RETURN_POSTED: 'مرتجع المبيعات رقم {returnId} مُرحَّل ولا يمكن تعديله',
   SALES_RETURN_LINE_NOT_FOUND: 'السطر رقم {lineId} غير موجود في المرتجع',

@@ -289,6 +289,18 @@ table.lines tr.batches td {
   white-space: nowrap;
 }
 
+/*
+ * A printout with exact amounts (all but the invoices'), up to 7 decimals: its column titles may take two lines, and a
+ * long amount may break at its decimal point (Amount's <wbr>), so the lines still fit across A5
+ */
+.exact-amounts table.lines th {
+  white-space: normal;
+}
+
+.exact-amounts table.lines .number {
+  white-space: normal;
+}
+
 /* A journal entry's line: its customer or supplier under its account; the totals under the lines */
 .line-party {
   color: var(--muted);

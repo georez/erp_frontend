@@ -678,8 +678,6 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
       <Total label="التكلفة" value={invoice?.costTotal ?? null} />
       <Total label="الصافي بدون ضريبة" value={invoice?.netTotal ?? '0'} />
       <Total label="الضريبة" value={invoice?.vatTotal ?? '0'} />
-      {invoice && isNonZero(invoice.roundingDifference) &&
-        <Total label="فرق التقريب" value={invoice.roundingDifference} />}
       <Total label="الإجمالي" value={invoice?.total ?? '0'} strong />
     </DocumentActions>
   </DocumentWindow>;

@@ -270,6 +270,7 @@ const BACKEND_CODES = {
   RETURN_REASON_NAME_FIXED: ['name'],
   RETURN_NEEDS_INVOICE: ['returnId'],
   RETURN_INVOICE_NOTHING_LEFT: ['invoiceId'],
+  RETURN_NET_BELOW_ZERO: ['productName', 'batchNumber'],
   SALES_PACKETS_NOT_YET: ['invoiceId'],
   SALES_PACKETS_INVALID: ['field'],
   SALES_PACKETS_NONE: [],

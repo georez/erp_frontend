@@ -6,19 +6,13 @@ import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
 import { documentPageOf } from '@/utils/journalEntries';
 import { linkTarget } from '@/utils/reportutils';
-import { formatAmount } from '@/utils/decimals';
-import PrintDocument, { Signatures } from './PrintDocument';
+import PrintDocument, { Amount, Signatures } from './PrintDocument';
 
 // A line's party, by its account's subledger
 const PARTY_LABELS = { CUSTOMER: 'العميل', SUPPLIER: 'المورد' };
 
-/** An entry's amount as printed: exactly, as the books keep it, without trailing zeros ("1,652.9135", "850"). */
-function Exact({ value }) {
-  return <bdi dir="ltr">{formatAmount(value)}</bdi>;
-}
-
-/** A debit or a credit as printed: empty for the side a line isn't on. */
-const side = (value) => (Big(value).signum() === 0 ? '' : <Exact value={value} />);
+/** A debit or a credit as printed (exactly, as the books keep it: Amount): empty for the side a line isn't on. */
+const side = (value) => (Big(value).signum() === 0 ? '' : <Amount value={value} />);
 
 /** Where the entry comes from: its document ("فاتورة مبيعات رقم 26"), "قيد يدوي", or the document type as stored. */
 function originOf(entry) {
@@ -81,8 +75,8 @@ export default function JournalEntryPrint({ id }) {
           <tr>
             <td />
             <td colSpan={2}>الإجمالي</td>
-            <td className="number"><Exact value={entry.totalDebit} /></td>
-            <td className="number"><Exact value={entry.totalCredit} /></td>
+            <td className="number"><Amount value={entry.totalDebit} /></td>
+            <td className="number"><Amount value={entry.totalCredit} /></td>
           </tr>
         </tbody>
       </table>

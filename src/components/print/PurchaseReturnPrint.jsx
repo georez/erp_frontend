@@ -18,7 +18,7 @@ export default function PurchaseReturnPrint({ id }) {
   const purchaseReturn = data?.purchaseReturn;
   const hasVat = purchaseReturn != null && hasVatLines(purchaseReturn.lines);
 
-  return <PrintDocument title="مرتجع مشتريات" number={purchaseReturn?.id ?? null} error={error}
+  return <PrintDocument invoice title="مرتجع مشتريات" number={purchaseReturn?.id ?? null} error={error}
     mark={purchaseReturn != null && purchaseReturn.status !== 'POSTED' ? 'مسودة' : null}
     party={{ label: 'المورد', contact: data?.supplier }}
     details={purchaseReturn ? [

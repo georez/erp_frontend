@@ -17,7 +17,7 @@ export default function SalesReturnPrint({ id }) {
   const salesReturn = data?.salesReturn;
   const hasVat = salesReturn != null && hasVatLines(salesReturn.lines);
 
-  return <PrintDocument title="مرتجع مبيعات" number={salesReturn?.id ?? null} error={error}
+  return <PrintDocument invoice title="مرتجع مبيعات" number={salesReturn?.id ?? null} error={error}
     mark={salesReturn != null && salesReturn.status !== 'POSTED' ? 'مسودة' : null}
     party={{ label: 'العميل', contact: data?.customer }}
     details={salesReturn ? [
