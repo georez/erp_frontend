@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Big } from 'bigdecimal.js';
 import {
   formatDecimal, normalizeDecimalText, parseDecimal, parsePercent, parseWholeUnits,
-  formatAmount, formatInvoiceAmount, formatStatementAmount, invoiceRounded,
+  formatAmount, formatInvoiceAmount, formatStatementAmount, invoiceRounded, isZeroAmount,
 } from './decimals.js';
 
 test("an invoice's amounts: rounded half up to piasters, then without trailing zeros, with thousands separators", () => {
@@ -67,6 +67,8 @@ test('statement amounts: a negative one in parentheses, a tiny one as it is', ()
   assert.equal(formatStatementAmount('0.0005000'), '0.0005');
   assert.equal(formatStatementAmount('-0.00000001'), '0', 'nothing shown, no parentheses');
   assert.equal(formatStatementAmount(null), '');
+  assert.equal(formatStatementAmount(''), '');
+  assert.equal(formatStatementAmount('n/a'), 'n/a');
 });
 
 test('whole units: digits only, no fraction, no sign', () => {
@@ -89,4 +91,14 @@ test('a percent is 0 to 100 with up to 3 decimals', () => {
   for (const text of ['-1', '100.001', '1.1234', '', 'abc']) {
     assert.equal(parsePercent(text), null, text);
   }
+});
+
+test('a zero amount, exactly: none or empty counts as zero', () => {
+  assert.equal(isZeroAmount('0.0000000'), true);
+  assert.equal(isZeroAmount(0), true);
+  assert.equal(isZeroAmount(null), true);
+  assert.equal(isZeroAmount(''), true);
+  assert.equal(isZeroAmount('0.0000001'), false);
+  assert.equal(isZeroAmount('-12.5'), false);
+  assert.equal(isZeroAmount('n/a'), false);
 });

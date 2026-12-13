@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { Big } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
-import { formatDecimal } from '@/utils/decimals';
+import { formatAmount, formatDecimal } from '@/utils/decimals';
 import { formatExpiry } from '@/utils/expiryDates';
 import PrintDocument, { Amount, Num, Signatures } from './PrintDocument';
 
@@ -17,7 +17,9 @@ function Signed({ value, amount = false }) {
     return '—';
   }
   if (amount) {
-    return <bdi dir="ltr">{Big(value).signum() > 0 && '+'}<Amount value={value} /></bdi>;
+    // A gain too small to print (under the last decimal printed) prints as "0", without a sign
+    const gain = Big(value).signum() > 0 && formatAmount(value) !== '0';
+    return <bdi dir="ltr">{gain && '+'}<Amount value={value} /></bdi>;
   }
   const text = formatDecimal(Big(value));
   return <bdi dir="ltr">{Big(value).signum() > 0 ? `+${text}` : text}</bdi>;

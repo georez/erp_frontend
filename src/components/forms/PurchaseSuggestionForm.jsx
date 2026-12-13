@@ -7,10 +7,11 @@ import {
   TableRow, TextField, Typography,
 } from '@mui/material';
 import useSWR from 'swr';
+import { Big } from 'bigdecimal.js';
 import { useContext, useState } from 'react';
 import { AuthContext } from '@/components/AuthProvider';
 import { Combobox } from '@/components/ui/ComboBox2';
-import { toAsciiDigits } from '@/utils/decimals';
+import { parseWholeUnits, toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
 import { usePermissions } from '@/utils/usePermissions';
@@ -21,7 +22,6 @@ const API = '/api/purchase-suggestions';
 const FAX_DAYS = 7;
 // "All warehouses" in the scope's combobox
 const ALL_WAREHOUSES = 0;
-const WHOLE_NUMBER = /^\d+$/;
 const KINDS = { BEST: 'أعلى خصم في المدة', LATEST: 'آخر خصم', NONE: 'لم يُشترَ' };
 const LEVELS = { MIN: 'الأدنى', MAX: 'الأقصى' };
 const NUMBER_CELL = { whiteSpace: 'nowrap' };
@@ -200,8 +200,8 @@ function FaxChooser({ faxes, chosen, onChange }) {
   </Stack>;
 }
 
-/** The difference shown with its sign, left to right. */
-const signed = (value) => (value == null ? '' : `${value.startsWith('-') ? '' : '+'}${value}`);
+/** The difference shown with its sign, left to right: "+5", "-2", "0" (no sign); empty for none. */
+const signed = (value) => (value == null ? '' : `${Big(value).signum() > 0 ? '+' : ''}${value}`);
 
 /**
  * The suggestion by supplier: each line kept (ticked) with the quantity to buy, which may be changed; then the drafts.
@@ -212,7 +212,7 @@ function SuggestionResult({ suggestion, warehouses, sending, drafts, onCreateDra
   const lines = suggestion.suppliers.flatMap((supplier) => supplier.lines);
   // What's kept of each line: whether it's ticked, and its quantity as typed
   const [kept, setKept] = useState(() => Object.fromEntries(lines.map((line) => [line.faxLineId, {
-    ticked: Number(line.quantity) > 0, quantity: line.quantity,
+    ticked: Big(line.quantity).signum() > 0, quantity: line.quantity,
   }])));
   const [showAll, setShowAll] = useState(false);
   const [receivingWarehouse, setReceivingWarehouse] = useState(suggestion.warehouseId);
@@ -221,9 +221,12 @@ function SuggestionResult({ suggestion, warehouses, sending, drafts, onCreateDra
     ...previous, [faxLineId]: { ...previous[faxLineId], ...changes },
   }));
   const tickedLines = lines.filter((line) => kept[line.faxLineId].ticked);
-  const badQuantity = tickedLines.some((line) => !WHOLE_NUMBER.test(kept[line.faxLineId].quantity)
-    || Number(kept[line.faxLineId].quantity) < 1);
-  const shown = (line) => showAll || Number(line.quantity) > 0 || kept[line.faxLineId].ticked;
+  // A ticked line buys at least one unit: a whole number of at most 18 digits, as the backend takes quantities
+  const badQuantity = tickedLines.some((line) => {
+    const units = parseWholeUnits(kept[line.faxLineId].quantity);
+    return units == null || Big(units).signum() === 0;
+  });
+  const shown = (line) => showAll || Big(line.quantity).signum() > 0 || kept[line.faxLineId].ticked;
 
   return <Stack spacing={2}>
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>

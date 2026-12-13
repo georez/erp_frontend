@@ -2,7 +2,7 @@
 
 import { TableVirtuoso } from 'react-virtuoso';
 import { TableCell, TableRow } from '@mui/material';
-import { formatAmount } from '@/utils/decimals';
+import { formatAmount, isZeroAmount } from '@/utils/decimals';
 import { ACCOUNT_TREE_TABLE_COMPONENTS, AccountTreeCell } from '../accountTree/AccountTree';
 import {
   Amount, AMOUNT_CELL, FOOTER_CELL, HEADER_CELL, ResizableHeaderCell, ROW_HEIGHT, useColumnWidths,
@@ -25,7 +25,7 @@ const COLUMNS = [
 
 /** An amount cell's text: empty for zero, so the accounts' real amounts stand out. */
 function amountText(value) {
-  return Number(value) === 0 ? '' : formatAmount(value);
+  return isZeroAmount(value) ? '' : formatAmount(value);
 }
 
 /** The two header rows: each column's own cell can resize it (the amount groups' cells span two columns). */

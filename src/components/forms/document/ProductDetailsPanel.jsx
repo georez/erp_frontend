@@ -132,7 +132,7 @@ const STOCK_COLUMNS = [
   { key: 'free', label: 'المتاح', hint: FREE_STOCK_HINT },
   { key: 'min', label: 'الحد الأدنى' },
   { key: 'max', label: 'الحد الأقصى' },
-  { key: 'cost', label: 'خصم التكلفة' },
+  { key: 'cost', label: 'خصم التكلفة بدون ضريبة' },
 ];
 
 /** The supplier's part and the product's, side by side: the first child on the right (the panel is right to left). */

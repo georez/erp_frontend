@@ -29,7 +29,7 @@ export default function PurchaseReturnPrint({ id }) {
     ] : []}>
     {purchaseReturn && <>
       {/* Each line's VAT, rather than its rate: under خصم ثم خصم it isn't the net × the rate */}
-      <ProductLines lines={purchaseReturn.lines} hasVat={false}
+      <ProductLines lines={purchaseReturn.lines}
         beforeValue={hasVat ? [{
             key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
           }] : []}

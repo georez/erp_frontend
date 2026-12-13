@@ -12,20 +12,19 @@ export const hasVatLines = (lines) => lines.some((line) => Big(line.vatPercent).
  * A document's products (a sales invoice's or return's): one row each, then a row under it with the batches it takes or
  * brings back and their expiry dates. Column titles repeat on every page; a product and its batches aren't split.
  *
- * @param lines           [{ id, productName, quantity, publicPrice, discountPercent, vatPercent, netAmount }]
+ * @param lines           [{ id, productName, quantity, publicPrice, discountPercent, netAmount }]
  * @param batchesOf       the line's batches: [{ key, batchNumber, expiryDate, quantity }]; a batch's quantity is
  *                        printed when the line has more than one
- * @param hasVat          whether to print the VAT column (hasVatLines)
  * @param discountHeader  the discount column's title
  * @param afterQuantity   more columns after the quantity: [{ key, header, cell: (line) => content }]
  * @param beforeValue     more columns before the value, as afterQuantity
  * @param reasonsOf       a return line's reasons ([{ id, name }]), printed after its batch; none for other documents
  */
 export function ProductLines({
-  lines, batchesOf, hasVat, discountHeader = 'خصم %', afterQuantity = [], beforeValue = [], reasonsOf,
+  lines, batchesOf, discountHeader = 'خصم %', afterQuantity = [], beforeValue = [], reasonsOf,
 }) {
   // Every column but the line's number, which the batches' row leaves empty
-  const columnCount = 5 + (hasVat ? 1 : 0) + afterQuantity.length + beforeValue.length;
+  const columnCount = 5 + afterQuantity.length + beforeValue.length;
   return <table className="lines">
     <thead>
       <tr>
@@ -35,7 +34,6 @@ export function ProductLines({
         {afterQuantity.map((column) => <th key={column.key}>{column.header}</th>)}
         <th>سعر الجمهور</th>
         <th>{discountHeader}</th>
-        {hasVat && <th>ض %</th>}
         {beforeValue.map((column) => <th key={column.key}>{column.header}</th>)}
         <th>القيمة</th>
       </tr>
@@ -51,7 +49,6 @@ export function ProductLines({
           {afterQuantity.map((column) => <td key={column.key} className="number">{column.cell(line)}</td>)}
           <td className="number"><Amount value={line.publicPrice} /></td>
           <td className="number"><Num value={line.discountPercent} /></td>
-          {hasVat && <td className="number"><Num value={line.vatPercent} /></td>}
           {beforeValue.map((column) => <td key={column.key} className="number">{column.cell(line)}</td>)}
           <td className="number"><Amount value={line.netAmount} /></td>
         </tr>

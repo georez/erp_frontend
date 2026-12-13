@@ -22,7 +22,7 @@ export default function OpeningBalancePrint({ id }) {
     ] : []}>
     {openingBalance && <>
       {/* No VAT: stock is valued at its cost */}
-      <ProductLines lines={openingBalance.lines.map((line) => ({ ...line, netAmount: line.value }))} hasVat={false}
+      <ProductLines lines={openingBalance.lines.map((line) => ({ ...line, netAmount: line.value }))}
         batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]} />
       <div className="summary">
         <div className="totals-row">

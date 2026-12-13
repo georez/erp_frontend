@@ -9,8 +9,10 @@ export const formatDifference = (value) => {
   if (value == null || value === '') {
     return '';
   }
-  const sign = Big(String(value)).signum() > 0 ? '+' : '';
-  return `${sign}${formatAmount(value)}`;
+  const shown = formatAmount(value);
+  // A gain too small to show (under the last decimal shown) is shown as "0", without a sign
+  const sign = Big(String(value)).signum() > 0 && shown !== '0' ? '+' : '';
+  return `${sign}${shown}`;
 };
 
 /** Whether an amount (decimal text) is other than zero. */

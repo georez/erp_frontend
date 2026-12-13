@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { formatAmount } from './decimals.js';
+import { formatAmount, isZeroAmount } from './decimals.js';
 import { readErrorMessage } from './fetchJson.js';
 
 /*
@@ -30,7 +30,7 @@ export function columnKind(backendColumn) {
 export const indented = (name, depth) => `${'\u2003'.repeat(depth * 2)}${name ?? ''}`;
 
 /** An amount the page leaves empty when it's zero, so the real ones stand out: none then. */
-export const nonZero = (value) => (value == null || Number(value) === 0 ? null : value);
+export const nonZero = (value) => (value == null || isZeroAmount(value) ? null : value);
 
 /** A row's values in the columns' order ([{ field }]); a missing one is null. */
 export const rowValues = (row, columns) => columns.map((column) => row?.[column.field] ?? null);

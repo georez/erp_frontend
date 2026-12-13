@@ -131,6 +131,30 @@ function unitPriceAt(publicPrice, discountPercent, vatPerUnit, sold) {
 }
 
 /**
+ * What a unit of a line selling the units would cost posted, as the backend works it out (StockService
+ * averageIssueValue, then Pricing.perUnit): the units' share of the warehouse's stock value (value × units ÷ quantity,
+ * to piasters; all of it for all the units) ÷ units, to 7 decimals. A line selling none is costed as one unit. The
+ * average cost while the warehouse has fewer units; null without stock.
+ *
+ * @param pricing the line's pricing: { unitCost, stockQuantity, stockValue }
+ * @param {Big} sold
+ * @returns {Big | null}
+ */
+function unitCostAt(pricing, sold) {
+  if (pricing.unitCost == null) {
+    return null;
+  }
+  const units = sold.signum() > 0 ? sold : Big(1);
+  const stockQuantity = Big(pricing.stockQuantity);
+  if (stockQuantity.compareTo(units) < 0) {
+    return Big(pricing.unitCost);
+  }
+  const issued = stockQuantity.compareTo(units) === 0 ? Big(pricing.stockValue)
+    : Big(pricing.stockValue).multiply(units).divide(stockQuantity, 2, RoundingMode.HALF_UP);
+  return issued.divide(units, 7, RoundingMode.HALF_UP);
+}
+
+/**
  * What a line requesting the quantity sells: the smallest of what was requested, what is free (at least zero), and
  * any active customer or user quota left unless the user skips the quotas (as the backend works out).
  */
@@ -366,13 +390,14 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   const keepsItsDiscount = existingLine != null && isNonZero(existingLine.quantity);
   const discountItGets = (keepsItsDiscount ? existingLine.discountPercent : pricing?.discountPercent) ?? null;
   const productOption = products.options.find((option) => option.value === lineRow.entry.productId);
-  const discountShown = parsePercent(lineRow.entry.discountPercent) ? lineRow.entry.discountPercent : discountItGets;
+  // The typed discount as the backend reads it ("٢٥" → "25"), or the one the line gets if none (or no valid one) is typed
+  const discountShown = parsePercent(lineRow.entry.discountPercent)?.toPlainString() ?? discountItGets;
   // What the line would sell once OK'd: the line's units are priced together, rounded to piasters
   const entryQuantity = checkQuantity(lineRow.entry.requestedQuantity).quantity;
   const entrySold = pricing && entryQuantity != null ? soldOf(entryQuantity, pricing) : Big(0);
-  const entryBelowCost = productOption?.detail != null && discountShown != null && pricing?.unitCost != null
-    && unitPriceAt(productOption.detail, discountShown, pricing.vatPerUnit, entrySold)
-      .compareTo(Big(pricing.unitCost)) < 0;
+  const entryUnitCost = pricing ? unitCostAt(pricing, entrySold) : null;
+  const entryBelowCost = productOption?.detail != null && discountShown != null && entryUnitCost != null
+    && unitPriceAt(productOption.detail, discountShown, pricing.vatPerUnit, entrySold).compareTo(entryUnitCost) < 0;
   // The average is the cost with a unit's VAT, as the discount is
   const discountHelp = pricing && `المتوسط ${formatAmount(pricing.averageDiscountPercent ?? '0')} − الشريحة `
     + `${formatAmount(pricing.tierDiscountPercent)}`

@@ -3,10 +3,11 @@
 import { Alert, Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography }
   from '@mui/material';
 import useSWR from 'swr';
+import { Big } from 'bigdecimal.js';
 import { useContext, useState } from 'react';
 import { AuthContext } from '@/components/AuthProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { formatStatementAmount, toAsciiDigits } from '@/utils/decimals';
+import { formatStatementAmount, isZeroAmount, toAsciiDigits } from '@/utils/decimals';
 import { fetchJson, readErrorMessage } from '@/utils/fetchJson';
 import { sendOrShowError } from '@/utils/sendOrShowError';
 import { usePermissions } from '@/utils/usePermissions';
@@ -177,8 +178,8 @@ export default function YearClosingForm({ year: linkedYear }) {
 
 /** What closing the year would do: each account's amount as the income statement shows it, the net, the drawings. */
 function YearPreview({ preview, sending, mayClose, onClose }) {
-  const hasDrawings = Number(preview.drawings) !== 0;
-  const isLoss = Number(preview.netProfit) < 0;
+  const hasDrawings = !isZeroAmount(preview.drawings);
+  const isLoss = Big(String(preview.netProfit)).signum() < 0;
   return <Stack spacing={1}>
     <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>معاينة إقفال سنة {preview.year}</Typography>
     {preview.datedDrafts > 0 && <Alert severity="warning">

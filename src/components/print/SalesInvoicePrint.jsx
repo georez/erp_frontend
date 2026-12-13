@@ -33,7 +33,7 @@ export default function SalesInvoicePrint({ id }) {
     {invoice && <>
       {/* The discount holds the VAT (خصم ثم خصم): each line's VAT, rather than its rate, when the invoice has any;
           each unit's price without it beside the value */}
-      <ProductLines lines={soldLines} hasVat={false} discountHeader="خصم شامل %"
+      <ProductLines lines={soldLines} discountHeader="خصم شامل %"
         beforeValue={[
           ...(hasVat ? [{
             key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,

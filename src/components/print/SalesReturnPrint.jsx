@@ -27,7 +27,7 @@ export default function SalesReturnPrint({ id }) {
     ] : []}>
     {salesReturn && <>
       {/* The discount holds the VAT (خصم ثم خصم): each line's VAT, rather than its rate, as on the sales invoice */}
-      <ProductLines lines={salesReturn.lines} hasVat={false} discountHeader="خصم شامل %"
+      <ProductLines lines={salesReturn.lines} discountHeader="خصم شامل %"
         beforeValue={hasVat ? [{
             key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
           }] : []}

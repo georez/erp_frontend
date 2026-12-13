@@ -24,13 +24,31 @@ export const INVOICE_DECIMALS = 2;
 /** An amount as an invoice prints it (formatInvoiceAmount): rounded half up to piasters. */
 export const invoiceRounded = (value) => Big(String(value ?? '0')).setScale(INVOICE_DECIMALS, RoundingMode.HALF_UP);
 
-/** An amount as financial statements show it: a negative one in parentheses, "(1,250.5)"; none for none. */
+/**
+ * An amount as financial statements show it: a negative one in parentheses, "(1,250.5)"; none for none (or ''); anything
+ * that isn't a number is shown as it is (as formatAmount does).
+ */
 export function formatStatementAmount(value) {
-  if (value == null) {
+  if (value === null || value === undefined || value === '') {
     return '';
+  }
+  if (!DECIMAL_TEXT.test(String(value))) {
+    return String(value);
   }
   const amount = shown(value);
   return amount.signum() < 0 ? `(${formatAmount(amount.negate().toPlainString())})` : formatAmount(value);
+}
+
+/**
+ * Whether an amount (decimal text, or a JSON number for small integers) is zero, exactly (it never becomes a JavaScript
+ * number); none or empty counts as zero, anything else that isn't a number as not.
+ */
+export function isZeroAmount(value) {
+  const text = String(value ?? '').trim();
+  if (text === '') {
+    return true;
+  }
+  return DECIMAL_TEXT.test(text) && Big(text).signum() === 0;
 }
 
 /** The text with Arabic digits and the Arabic decimal separator (٫) in ASCII, as the backend reads numbers. */

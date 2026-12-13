@@ -30,7 +30,7 @@ export default function PurchaseInvoicePrint({ id }) {
     ] : []}>
     {invoice && <>
       {/* Each line's VAT, rather than its rate: under خصم ثم خصم it isn't the net × the rate */}
-      <ProductLines lines={invoice.lines} hasVat={false}
+      <ProductLines lines={invoice.lines}
         discountHeader={invoice.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
         afterQuantity={[{ key: 'bonus', header: 'بونص', cell: (line) => <Num value={line.bonusQuantity} /> }]}
         beforeValue={[
