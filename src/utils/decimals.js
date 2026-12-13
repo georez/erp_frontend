@@ -12,7 +12,7 @@ const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/;
 // Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, as an Arabic keyboard types them
 const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
 
-/** The decimals an amount is shown with at most: the backend keeps money to 7 (numeric(18, 7)). */
+/** The decimals an amount is shown with at most: the backend keeps money to 7 (numeric(25, 7)). */
 export const AMOUNT_DECIMALS = 7;
 
 /** An amount as shown (formatAmount): rounded half up to AMOUNT_DECIMALS. */

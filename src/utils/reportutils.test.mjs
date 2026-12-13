@@ -353,6 +353,10 @@ test('a discount column totals as the same discount of the totals, not their sum
   assert.deepEqual(totalsRow(rows, totals),
     { name: 'T', public: '150', cost: '90', vat: '15', cost_discount: '30' });
   assert.equal(totalsRow([{ public: '0', cost: '0', vat: '0' }], totals).cost_discount, null, 'nothing to be off');
+  // 100 − 100 × 499.99 ÷ 2000 is 75.0005: rounded once, half up, as the rows are
+  assert.equal(totalsRow([{ public: '2000', cost: '499.99', vat: '0' }], totals).cost_discount, '75.001');
+  // Returns over sales: no percent, as a row has none
+  assert.equal(totalsRow([{ public: '-100', cost: '-80', vat: '0' }], totals).cost_discount, null);
 });
 
 test('with countRows the label gives the number of rows counted', () => {

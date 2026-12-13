@@ -5,7 +5,7 @@ import useSWR from 'swr';
 import { useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
 import { parseWholeUnits } from '@/utils/decimals';
-import { formatAmount, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
+import { formatAmount, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
 import {
@@ -41,7 +41,7 @@ import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseReturnDiscountLabel } f
  *
  * Then the entry row sends one line at a time: a product, its batch (number and expiry date, chosen together by typing
  * part of either), the quantity and a discount. Posting takes the goods out of their batch, debits the supplier with
- * the total (rounded to 2 decimals), and puts the difference between what the supplier credits and what the goods cost
+ * the total (in piasters), and puts the difference between what the supplier credits and what the goods cost
  * on purchase price differences. Optionally, the serials of a line's pieces that have one (السيريالات), at most its
  * quantity: pieces of its batch in the warehouse, and against an invoice ones the invoice brought in; a batch holding
  * serialized pieces gives the line's other units from its pieces without a serial.

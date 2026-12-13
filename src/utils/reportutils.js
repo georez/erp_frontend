@@ -328,7 +328,8 @@ function columnSum(rows, column) {
  * grid shows after its filters), leaving out the rows whose skipRowsWhere column is true, and the label in the label
  * column, with the number of rows counted when countRows. Totals are plain decimal text, like the backend's numbers.
  * A discount column (totals.discounts) isn't added up: it's the same discount of the totals, 100 − 100 × (its amounts
- * added up) ÷ (its `of` added up), to 3 decimals; none when that's 0.
+ * added up) ÷ (its `of` added up), to 3 decimals as the rows' (rounded half up once, as the backend does); none when
+ * that's 0 or less (returns over sales), as a row has none.
  *
  * @param {Array<object>} rows
  * @param {{label: string, labelColumn: string, columns: string[], skipRowsWhere?: string, countRows?: boolean,
@@ -344,13 +345,14 @@ export function totalsRow(rows, totals) {
   }
   for (const [column, { amounts, of }] of Object.entries(totals.discounts ?? {})) {
     const whole = columnSum(countedRows, of);
-    if (whole.signum() === 0) {
+    if (whole.signum() <= 0) {
       total[column] = null;
       continue;
     }
     const part = amounts.reduce((sum, amount) => sum.add(columnSum(countedRows, amount)), Big(0));
-    const paidPercent = part.multiply(Big(100)).divide(whole, 3, RoundingMode.HALF_UP);
-    total[column] = Big(100).subtract(paidPercent).stripTrailingZeros().toPlainString();
+    // (whole − part) × 100 ÷ whole is 100 − 100 × part ÷ whole, rounded once
+    total[column] = whole.subtract(part).multiply(Big(100)).divide(whole, 3, RoundingMode.HALF_UP)
+      .stripTrailingZeros().toPlainString();
   }
   return total;
 }

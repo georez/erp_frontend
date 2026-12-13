@@ -26,10 +26,14 @@ export function useFieldValidity({ fieldName, validationType, validation, requir
   return [changed, setChanged];
 }
 
-/** Keeps the field in the form's values, an empty value as `empty` (null; false for a checkbox). */
+/**
+ * Keeps the field in the form's values, an empty value (none, empty text, an unticked checkbox) as `empty` (null;
+ * false for a checkbox); a 0 stays 0.
+ */
 export function useKeepInFormValues(fieldName, value, setFormValues, empty = null) {
   useEffect(() => {
-    setFormValues((previous) => ({ ...previous, [fieldName]: value || empty }));
+    const isEmpty = value == null || value === '' || value === false;
+    setFormValues((previous) => ({ ...previous, [fieldName]: isEmpty ? empty : value }));
   }, [value, fieldName, setFormValues, empty]);
 }
 

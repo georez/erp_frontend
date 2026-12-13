@@ -5,7 +5,7 @@ import { Box, Paper, Table, TableBody, TableCell, TableRow, TextField, Typograph
 import { Big } from 'bigdecimal.js';
 import { useMemo, useRef } from 'react';
 import { formatExpiry } from '@/utils/expiryDates';
-import { formatAmount, formatDifference, GAIN_COLOR, isNonZero, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
+import { formatAmount, formatDifference, GAIN_COLOR, LOSS_COLOR, NUMBER_CELL } from './document/amounts';
 import { useOptions, withoutFlagged } from './document/comboboxOptions';
 import { DocumentActions, Total } from './document/DocumentActions';
 import {
@@ -59,8 +59,8 @@ import { DEFAULT_VAT_METHOD, discountFieldLabel, purchaseDiscountLabel } from '@
  * suggestion recorded for the invoice's line of it, and what was sold and asked for of it in a period (ProductPanels).
  * Each needs its own permission.
  *
- * Posting receives the batches and posts the journal entry; what the supplier is owed is the total rounded to 2
- * decimals. A posted invoice can't change.
+ * Posting receives the batches and posts the journal entry; what the supplier is owed is the total, every amount in
+ * piasters. A posted invoice can't change.
  */
 
 const MAX_SUPPLIER_INVOICE_NUMBER_LENGTH = 50;

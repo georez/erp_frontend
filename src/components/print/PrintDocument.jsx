@@ -3,8 +3,10 @@
 import useSWR from 'swr';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '@/utils/fetchJson';
-import { Big } from 'bigdecimal.js';
-import { formatAmount, formatDecimal, formatInvoiceAmount, invoiceRounded } from '@/utils/decimals';
+import { Big, RoundingMode } from 'bigdecimal.js';
+import {
+  AMOUNT_DECIMALS, formatAmount, formatDecimal, formatInvoiceAmount, invoiceRounded,
+} from '@/utils/decimals';
 
 const SETTINGS_URL = '/api/settings';
 const LOGO_URL = '/api/settings/logo';
@@ -44,7 +46,9 @@ export function Amount({ value }) {
  */
 export function Balance({ value }) {
   const invoice = useContext(InvoiceAmounts);
-  const shown = invoice ? invoiceRounded(value) : Big(value);
+  // Its side as the amount shows: rounded as it's printed
+  const shown = invoice ? invoiceRounded(value)
+    : Big(String(value ?? '0')).setScale(AMOUNT_DECIMALS, RoundingMode.HALF_UP);
   let side = '';
   if (shown.signum() > 0) {
     side = ' مدين';

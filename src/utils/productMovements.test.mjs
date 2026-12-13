@@ -47,6 +47,7 @@ test('a discount is the amount off the public price, to 3 decimals', () => {
   assert.equal(discountOff(Big('640'), Big('8'), '100.00'), '20');
   assert.equal(discountOff(Big('100'), Big('3'), '100'), '66.667');
   assert.equal(discountOff(Big('120'), Big('1'), '100'), '-20', 'over the public price');
+  assert.equal(discountOff(Big('499.99'), Big('100'), '20'), '75.001', '75.0005 rounded once, half up');
   assert.equal(discountOff(null, Big('1'), '100'), null);
   assert.equal(discountOff(Big('1'), Big('0'), '100'), null);
   assert.equal(discountOff(Big('1'), Big('1'), '0'), null);
@@ -118,17 +119,19 @@ test('the stock is split into warehouses and batches, and totalled with its aver
 
 test('a movement row\'s serials are those its document moved, in its direction, batch and warehouse', () => {
   const serial = (number, overrides) => ({
-    document_type: 'stock_transfer', document_id: 4, warehouse_id: 1, batch_number: 'A', direction: 'منصرف',
-    serial_number: number, ...overrides,
+    document_type: 'stock_transfer', document_id: 4, warehouse_id: 1, batch_number: 'A', expiry_date: '2027-05-01',
+    direction: 'منصرف', serial_number: number, ...overrides,
   });
   const serials = [
     serial('S1'), serial('S2'),
     // The same transfer's piece coming into the other warehouse, another batch's, another document's
     serial('S1', { warehouse_id: 2, direction: 'وارد' }), serial('S3', { batch_number: 'B' }),
     serial('S4', { document_id: 5 }), serial('S5', { document_type: 'sales_invoice' }),
+    // Another batch with the same number
+    serial('S6', { expiry_date: '2028-01-01' }),
   ];
   const row = { document_type: 'stock_transfer', document_id: '4', warehouse_id: '1', batch_number: 'A',
-    direction: 'out' };
+    expiry_date: '2027-05-01', direction: 'out' };
 
   assert.deepEqual(movementSerialRows(serials, row).map((s) => s.serial_number), ['S1', 'S2']);
   assert.deepEqual(movementSerialRows(serials, { ...row, warehouse_id: '2', direction: 'in' })

@@ -1,16 +1,16 @@
 import { Big } from 'bigdecimal.js';
-import { formatDecimal } from '@/utils/decimals';
+import { formatAmount } from '@/utils/decimals';
 
-/** Decimal text from the backend ("12.5"), formatted for the grid (thousands separators); empty for none. */
-export const formatAmount = (value) => (value == null ? '' : formatDecimal(Big(value)));
+// Decimal text from the backend ("12.5"), formatted for the grid as everywhere else (utils/decimals)
+export { formatAmount };
 
-/** A signed difference: "+3" for a gain, "-3" for a loss, "0"; empty for none. */
+/** A signed difference, formatted as formatAmount does: "+3" for a gain, "-3" for a loss, "0"; empty for none. */
 export const formatDifference = (value) => {
-  if (value == null) {
+  if (value == null || value === '') {
     return '';
   }
-  const sign = Big(value).signum() > 0 ? '+' : '';
-  return `${sign}${formatDecimal(Big(value))}`;
+  const sign = Big(String(value)).signum() > 0 ? '+' : '';
+  return `${sign}${formatAmount(value)}`;
 };
 
 /** Whether an amount (decimal text) is other than zero. */

@@ -147,10 +147,12 @@ boxes: the document's title and number, the customer or supplier, and "صفحة 
 maps each `<document>` to its printout; `ProductLines.jsx` holds the product table and totals that the sales invoice
 and return share. A table's column titles repeat on every page; a line and its batches aren't split between pages.
 
-- **Amounts of money are rounded to two decimals** (`Amount`: prices, values, totals: "66.00"); quantities and
-  percents (a discount, a VAT rate) are printed exactly (`Num`: "16.667", "100"). A customer's or supplier's balance
-  is printed without a sign, then the side it's on (`Balance`: "1,200.00 مدين" owed by them, "94,854.60 دائن" owed to
-  them).
+- **Amounts of money are printed without trailing zeros** (`Amount`: prices, values, totals: "66", "61,900.5"). The
+  four invoice printouts (sales and purchase invoices and their returns, inside `InvoiceAmounts`) round them half up to
+  piasters first (`formatInvoiceAmount`: unit prices and balances too); the other printouts print them exactly, up to
+  7 decimals (`formatAmount`), a long one free to break at its decimal point. Quantities and percents (a discount, a
+  VAT rate) are printed exactly (`Num`: "16.667", "100"). A customer's or supplier's balance is printed without a
+  sign, then the side it's on (`Balance`: "1,200 مدين" owed by them, "94,854.6 دائن" owed to them).
 - **A document without VAT** (no line with a VAT rate) leaves out the VAT column and the VAT total.
 - **Payments and receipts** print as vouchers (`CashDocumentPrint.jsx`): the amount and in words, who it was paid to or
   received from, the account, the cash box or bank, the reference and the description, and the customer's or
@@ -159,8 +161,7 @@ and return share. A table's column titles repeat on every page; a line and its b
   journal entries): a stock adjustment prints each batch's balance, count, signed difference and value with the gains,
   losses and net; an opening balance its batches and total value; a journal entry its lines with their parties, its
   source document, and معكوس when it was reversed. These internal documents have no total in words. A journal entry's
-  amounts are printed exactly as the books keep them, with at least two decimals (`formatExactAmount`: "1,652.90625",
-  "850.00").
+  amounts are printed exactly as the books keep them ("1,652.90625", "850").
 
 - **The print dialog opens by itself** once the document, the company's details and the logo have loaded. Add
   `?print=no` to the address to look at the page without it; the toolbar's button prints again. "Save as PDF" in the

@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
 import { DISCOUNT_THEN_DISCOUNT } from '@/utils/vatMethods';
-import PrintDocument, { Signatures } from './PrintDocument';
+import PrintDocument, { Amount, Signatures } from './PrintDocument';
 import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 
 /**
@@ -28,7 +28,11 @@ export default function PurchaseReturnPrint({ id }) {
         ? [{ label: 'عن الفاتورة', value: `رقم ${purchaseReturn.purchaseInvoiceId}` }] : []),
     ] : []}>
     {purchaseReturn && <>
-      <ProductLines lines={purchaseReturn.lines} hasVat={hasVat}
+      {/* Each line's VAT, rather than its rate: under خصم ثم خصم it isn't the net × the rate */}
+      <ProductLines lines={purchaseReturn.lines} hasVat={false}
+        beforeValue={hasVat ? [{
+            key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
+          }] : []}
         discountHeader={purchaseReturn.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
         batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]}
         reasonsOf={(line) => line.reasons} />

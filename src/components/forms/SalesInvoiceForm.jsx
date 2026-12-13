@@ -3,7 +3,7 @@
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import UndoIcon from '@mui/icons-material/Undo';
 import { Alert, Box, Typography } from '@mui/material';
-import { Big } from 'bigdecimal.js';
+import { Big, RoundingMode } from 'bigdecimal.js';
 import useSWR from 'swr';
 import { useMemo, useRef } from 'react';
 import { parsePercent } from '@/utils/decimals';
@@ -111,11 +111,24 @@ function batchOptionsUrl(productId, warehouseId, invoiceId) {
 }
 
 /**
- * What a unit sells for without VAT at the discount (VAT included): price × (100 − discount) ÷ 100 less the VAT a unit
- * carries, as the cost is.
+ * What a unit of a line selling the units sells for without VAT at the discount (VAT included), as the backend works
+ * it out after OK (VatMethod, Pricing.perUnit): the units are paid units × price × (100 − discount) ÷ 100 (to 7
+ * decimals, then piasters) and carry units × a unit's VAT (to piasters); the net is the rest, ÷ units to 7 decimals. A
+ * line selling none is priced as one unit.
+ *
+ * @param {string} publicPrice
+ * @param {string} discountPercent
+ * @param {string} vatPerUnit
+ * @param {Big} sold
+ * @returns {Big}
  */
-const unitPriceAt = (publicPrice, discountPercent, vatPerUnit) =>
-  Big(publicPrice).multiply(Big(100).subtract(Big(discountPercent))).divide(Big(100)).subtract(Big(vatPerUnit));
+function unitPriceAt(publicPrice, discountPercent, vatPerUnit, sold) {
+  const units = sold.signum() > 0 ? sold : Big(1);
+  const withVat = Big(publicPrice).multiply(units).multiply(Big(100).subtract(Big(discountPercent)))
+    .divide(Big(100), 7, RoundingMode.HALF_UP).setScale(2, RoundingMode.HALF_UP);
+  const vat = Big(vatPerUnit).multiply(units).setScale(2, RoundingMode.HALF_UP);
+  return withVat.subtract(vat).divide(units, 7, RoundingMode.HALF_UP);
+}
 
 /**
  * What a line requesting the quantity sells: the smallest of what was requested, what is free (at least zero), and
@@ -354,8 +367,12 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   const discountItGets = (keepsItsDiscount ? existingLine.discountPercent : pricing?.discountPercent) ?? null;
   const productOption = products.options.find((option) => option.value === lineRow.entry.productId);
   const discountShown = parsePercent(lineRow.entry.discountPercent) ? lineRow.entry.discountPercent : discountItGets;
+  // What the line would sell once OK'd: the line's units are priced together, rounded to piasters
+  const entryQuantity = checkQuantity(lineRow.entry.requestedQuantity).quantity;
+  const entrySold = pricing && entryQuantity != null ? soldOf(entryQuantity, pricing) : Big(0);
   const entryBelowCost = productOption?.detail != null && discountShown != null && pricing?.unitCost != null
-    && unitPriceAt(productOption.detail, discountShown, pricing.vatPerUnit).compareTo(Big(pricing.unitCost)) < 0;
+    && unitPriceAt(productOption.detail, discountShown, pricing.vatPerUnit, entrySold)
+      .compareTo(Big(pricing.unitCost)) < 0;
   // The average is the cost with a unit's VAT, as the discount is
   const discountHelp = pricing && `المتوسط ${formatAmount(pricing.averageDiscountPercent ?? '0')} − الشريحة `
     + `${formatAmount(pricing.tierDiscountPercent)}`

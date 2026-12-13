@@ -168,7 +168,7 @@ function FormField({ field: formField, formValues, fixedValues, setFormValues, i
     case "id":
     case "number":
     case "string":
-      return <TextFieldAdapter {...fieldProps} value={stored || ''} />;
+      return <TextFieldAdapter {...fieldProps} value={stored ?? ''} />;
     case "datetime":
     case "date":
     case "time":
@@ -176,7 +176,7 @@ function FormField({ field: formField, formValues, fixedValues, setFormValues, i
     case "link":
       return <AutoCompleteFormAdapter {...fieldProps} value={stored || null} />;
     case "choices":
-      return <SelectFieldAdapter {...fieldProps} value={stored || ''} />;
+      return <SelectFieldAdapter {...fieldProps} value={stored ?? ''} />;
     case "boolean":
       return <CheckBoxAdapter {...fieldProps} value={stored || false} />;
     default:

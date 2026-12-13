@@ -157,8 +157,8 @@ export function discountOff(amount, quantity, publicPrice) {
     return null;
   }
   const atPublicPrice = quantity.multiply(Big(publicPrice));
-  const paidPercent = amount.multiply(Big(100)).divide(atPublicPrice, 3, RoundingMode.HALF_UP);
-  return plain(Big(100).subtract(paidPercent));
+  // (at public price − amount) × 100 ÷ at public price is 100 − 100 × amount ÷ it, rounded once as the backend does
+  return plain(atPublicPrice.subtract(amount).multiply(Big(100)).divide(atPublicPrice, 3, RoundingMode.HALF_UP));
 }
 
 /**
@@ -264,8 +264,8 @@ export function stockTotalRow(rows, publicPrice, labelColumn) {
 }
 
 /**
- * The serials table's rows of a movement row (by batch): the serials its document moved in or out of that batch in that
- * warehouse. The serials report says the direction in Arabic (وارد / منصرف), the movements report as in / out.
+ * The serials table's rows of a movement row (by batch): the serials its document moved in or out of that batch (its
+ * number and expiry date: two batches may share a number) in that warehouse. The serials report says the direction in Arabic (وارد / منصرف), the movements report as in / out.
  */
 export function movementSerialRows(serialRows, row) {
   const direction = row.direction === 'in' ? 'وارد' : 'منصرف';
@@ -273,5 +273,6 @@ export function movementSerialRows(serialRows, row) {
     && String(serial.document_id) === String(row.document_id)
     && String(serial.warehouse_id) === String(row.warehouse_id)
     && serial.batch_number === row.batch_number
+    && String(serial.expiry_date) === String(row.expiry_date)
     && serial.direction === direction);
 }

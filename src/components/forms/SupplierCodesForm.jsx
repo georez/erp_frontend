@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import { AgGridProvider, AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule } from 'ag-grid-community';
+import { Big } from 'bigdecimal.js';
 import useSWR from 'swr';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthContext } from '@/components/AuthProvider';
@@ -36,8 +37,8 @@ const shownDateTime = (value) => (value ? value.replace('T', ' ').slice(0, 16) :
 
 const faxUrl = (id) => `/dashboard/fax?formTitle=${encodeURIComponent('فاكس')}&faxId=${id}`;
 
-/** Two prices differ (decimal text; none is no price). */
-const pricesDiffer = (a, b) => a != null && b != null && Number(a) !== Number(b);
+/** Two prices differ (decimal text, compared exactly; none is no price). */
+const pricesDiffer = (a, b) => a != null && b != null && Big(String(a)).compareTo(Big(String(b))) !== 0;
 
 /**
  * ربط أكواد الموردين (/api/supplier-codes): the suppliers' codes not matched to our products yet, of a supplier or of

@@ -51,7 +51,7 @@ import { discountFieldLabel, SALES_DISCOUNT_LABEL } from '@/utils/vatMethods';
  * fills the return with everything left of the invoice, each line with the reasons chosen.
  *
  * Once the return has lines, its customer, warehouse and invoice stay. Posting puts the goods back into their batches
- * and credits the customer with the total (rounded to 2 decimals).
+ * and credits the customer with the total (in piasters).
  */
 
 const EMPTY_HEADER = { customerId: null, warehouseId: null, salesInvoiceId: null, description: '' };
