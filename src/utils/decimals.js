@@ -109,6 +109,24 @@ export function formatPrintedAmount(value) {
   return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
 }
 
+/**
+ * An amount as the report pages show it (grids, statements, financial statements, and their printouts): like a
+ * printout, rounded half up to piasters, always two decimals: "1652.9135" → "1,652.91", "850" → "850.00". Unit
+ * amounts too (unit costs, averages, public prices). Only what's shown: the rows keep the exact value, so a total is
+ * the exact total, rounded, and a tiny amount shows as "0.00". Discounts and other percents aren't amounts: the
+ * reports send them already rounded.
+ */
+export const formatReportAmount = formatPrintedAmount;
+
+/** An amount as a financial statement report shows it (formatReportAmount): a negative one in parentheses, "(1,250.50)". */
+export function formatReportStatementAmount(value) {
+  if (value == null) {
+    return '';
+  }
+  const amount = printed(value);
+  return amount.signum() < 0 ? `(${formatReportAmount(amount.negate().toPlainString())})` : formatReportAmount(value);
+}
+
 const WHOLE_NUMBER = /^\d+$/;
 
 /**

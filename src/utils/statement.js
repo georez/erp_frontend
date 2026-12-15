@@ -1,5 +1,5 @@
 import { Big } from 'bigdecimal.js';
-import { formatAmount } from './decimals.js';
+import { formatReportAmount } from './decimals.js';
 
 /*
  * A statement's rows (accountStatementReport, supplierStatementReport): first the opening row, then the period's lines,
@@ -47,7 +47,7 @@ export function statementSummary(rows) {
  */
 export function balanceColumns(value) {
   const balance = decimalOf(value);
-  const amount = formatAmount(balance.abs().toPlainString());
+  const amount = formatReportAmount(balance.abs().toPlainString());
   return {
     debit: balance.signum() > 0 ? amount : '',
     credit: balance.signum() < 0 ? amount : '',

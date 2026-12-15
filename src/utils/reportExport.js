@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { formatAmount } from './decimals.js';
+import { formatReportAmount } from './decimals.js';
 import { readErrorMessage } from './fetchJson.js';
 
 /*
@@ -128,7 +128,7 @@ export function printedValue(value, kind) {
   }
   switch (kind) {
     case 'amount':
-      return formatAmount(value);
+      return formatReportAmount(value);
     case 'date':
       return dayjs(value).isValid() ? dayjs(value).format('DD/MM/YYYY') : String(value);
     case 'datetime':

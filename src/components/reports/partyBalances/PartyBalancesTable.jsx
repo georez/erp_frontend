@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { TableVirtuoso } from 'react-virtuoso';
 import { TableCell, TableRow } from '@mui/material';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { openLinkOnPlainClick } from '@/utils/useOpenLink';
 import {
   Amount, AMOUNT_CELL, FOOTER_CELL, HEADER_CELL, ResizableHeaderCell, ROW_HEIGHT, useColumnWidths,
@@ -33,7 +33,7 @@ const TEXT_CELL = { py: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSp
 
 /** An amount cell's text: empty for zero, so the parties' real amounts stand out. */
 function amountText(value) {
-  return Number(value) === 0 ? '' : formatAmount(value);
+  return Number(value) === 0 ? '' : formatReportAmount(value);
 }
 
 /** The two header rows: each column's own cell can resize it (the amount groups' cells span two columns). */
@@ -79,7 +79,7 @@ function TotalRow({ total, nameKey }) {
     <TableCell sx={FOOTER_CELL} />
     {AMOUNT_COLUMNS.map((column) => <TableCell key={column} data-column-key={column}
       sx={{ ...FOOTER_CELL, ...AMOUNT_CELL }}>
-      <Amount>{formatAmount(total[column])}</Amount>
+      <Amount>{formatReportAmount(total[column])}</Amount>
     </TableCell>)}
   </TableRow>;
 }

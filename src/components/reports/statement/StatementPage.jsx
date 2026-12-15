@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { balanceColumns, statementSummary } from '@/utils/statement';
 import { parseJsonObject } from '@/utils/reportutils';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { useOpenLink } from '@/utils/useOpenLink';
 import ReportPageFrame from '../ReportPageFrame';
 import { monthToDate, useReportPage } from '../useReportPage';
@@ -85,7 +85,7 @@ export default function StatementPage({ kind, formId, formTitle, execute, reques
     const closing = balanceColumns(summary.closing);
     figures = <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', p: 1, flexShrink: 0 }}>
       <SummaryPair label="رصيد أول المدة" debit={opening.debit} credit={opening.credit} />
-      <SummaryPair label="حركة الفترة" debit={formatAmount(summary.debit)} credit={formatAmount(summary.credit)} />
+      <SummaryPair label="حركة الفترة" debit={formatReportAmount(summary.debit)} credit={formatReportAmount(summary.credit)} />
       <SummaryPair label="رصيد آخر المدة" debit={closing.debit} credit={closing.credit} />
     </Stack>;
   }

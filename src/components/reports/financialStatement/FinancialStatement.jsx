@@ -2,7 +2,7 @@
 
 import { Alert, Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import { Big } from 'bigdecimal.js';
-import { formatAmount, formatStatementAmount } from '@/utils/decimals';
+import { formatAmount, formatReportStatementAmount } from '@/utils/decimals';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
 import { parseJsonObject } from '@/utils/reportutils';
 import ReportPageFrame from '../ReportPageFrame';
@@ -122,7 +122,7 @@ export default function FinancialStatement({ kind, formId, formTitle, execute, r
                   : row.label}
               </TableCell>
               <TableCell sx={{ ...lineStyle, ...weight, ...AMOUNT_CELL }}>
-                <Amount>{formatStatementAmount(row.amount)}</Amount>
+                <Amount>{formatReportStatementAmount(row.amount)}</Amount>
               </TableCell>
             </TableRow>;
           })}
