@@ -345,13 +345,15 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
   // --- phase 1: the products ---
 
   // Its error (e.g. the warehouse gives the customer's tier no discount) is shown under the product, before OK
-  const { data: pricing, error: pricingError } = useSWR(
+  const { data: pricing, error: pricingError, mutate: reloadPricing } = useSWR(
     entersProducts ? linePricingUrl(header, lineRow.entry.productId, invoice?.id) : null,
     fetchJson);
   const existingLine = lineOfProduct(lineRow.entry.productId);
   // What the line gets without a discount typed: its own once it has sold some, else the one worked out for a new line
   const keepsItsDiscount = existingLine != null && isNonZero(existingLine.quantity);
-  const discountItGets = (keepsItsDiscount ? existingLine.discountPercent : pricing?.discountPercent) ?? null;
+  const discountWithPricing = (linePricing) => (keepsItsDiscount ? existingLine.discountPercent
+    : linePricing?.discountPercent) ?? null;
+  const discountItGets = discountWithPricing(pricing);
   const productOption = products.options.find((option) => option.value === lineRow.entry.productId);
   const discountShown = parsePercent(lineRow.entry.discountPercent) ? lineRow.entry.discountPercent : discountItGets;
   const entryBelowCost = productOption?.detail != null && discountShown != null && pricing?.unitCost != null
@@ -361,19 +363,25 @@ export default function SalesInvoiceForm({ formId, formTitle, invoiceId }) {
     + `${formatAmount(pricing.tierDiscountPercent)}`
     + (pricing.minimumDiscountPercent ? ` · الحد الأدنى ${formatAmount(pricing.minimumDiscountPercent)}` : '');
 
-  /** Sends the line, asking first about a discount under the minimum; the product stays, the rest is cleared. */
+  /**
+   * Sends the line, asking first about a discount under the minimum; the product stays, the rest is cleared. OK
+   * pressed before the line's pricing came waits for it, so the minimum is known (none when it can't be had: its error
+   * is shown under the product, and the backend refuses the line the same way).
+   */
   const saveLine = async () => {
+    const linePricing = pricing ?? (pricingError || lineRow.entry.productId == null ? null
+      : await reloadPricing().catch(() => null)) ?? null;
     const headerWarning = doc.isNew ? salesHeaderProblem(header) : null;
-    const { errors, line } = checkLineEntry(lineRow.entry, pricing ?? null,
+    const { errors, line } = checkLineEntry(lineRow.entry, linePricing,
       existingLine?.batchedQuantity ?? null);
     lineRow.setErrors({ ...errors, header: headerWarning });
     if (headerWarning || !line) {
       return;
     }
     // Nothing to sell: its discount doesn't matter yet, so it isn't asked about
-    const sellsSome = pricing == null || soldOf(line.requestedQuantity, pricing).signum() > 0;
-    const question = sellsSome && underMinimumQuestion(line.discountPercent ?? discountItGets,
-      pricing?.minimumDiscountPercent ?? null, products.labelOf(line.productId));
+    const sellsSome = linePricing == null || soldOf(line.requestedQuantity, linePricing).signum() > 0;
+    const question = sellsSome && underMinimumQuestion(line.discountPercent ?? discountWithPricing(linePricing),
+      linePricing?.minimumDiscountPercent ?? null, products.labelOf(line.productId));
     if (question && !await confirm(question)) {
       discountRef.current?.focus();
       return;

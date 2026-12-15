@@ -258,7 +258,7 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     data: batchOptions = NO_BATCHES, error: batchOptionsError, isLoading: batchesLoading, mutate: reloadBatches,
   } = useSWR(editable && againstInvoice ? batchOptionsUrl(invoiceId, entry.productId) : null, fetchJson);
   // Its error (e.g. the warehouse gives the customer's tier no discount) is shown under the product, before OK
-  const { data: pricing, error: pricingError } = useSWR(
+  const { data: pricing, error: pricingError, mutate: reloadPricing } = useSWR(
     editable && !againstInvoice ? linePricingUrl(header, entry.productId) : null,
     fetchJson);
   const entryBatchNumber = (againstInvoice ? entry.batch?.batchNumber : entry.batchNumber.trim().toUpperCase()) ?? '';
@@ -268,7 +268,8 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
 
   /**
    * Sends the line, asking first about a discount under the minimum; the row is cleared at once, but for the
-   * product, so the next one can be typed.
+   * product, so the next one can be typed. Without an invoice, OK pressed before the line's pricing came waits for it,
+   * so the minimum is known (none when it can't be had: its error is shown under the product).
    */
   const saveEntry = async () => {
     const headerWarning = doc.isNew ? returnHeaderProblem(header) : null;
@@ -277,8 +278,11 @@ export default function SalesReturnForm({ formId, formTitle, returnId }) {
     if (headerWarning || !line) {
       return;
     }
-    const question = underMinimumQuestion(line.discountPercent ?? discountItGets,
-      pricing?.minimumDiscountPercent ?? null, products.labelOf(line.productId));
+    const linePricing = againstInvoice ? null
+      : pricing ?? (pricingError ? null : await reloadPricing().catch(() => null)) ?? null;
+    const question = underMinimumQuestion(line.discountPercent ?? existingLine?.discountPercent
+      ?? linePricing?.discountPercent ?? null, linePricing?.minimumDiscountPercent ?? null,
+      products.labelOf(line.productId));
     if (question && !await confirm(question)) {
       discountRef.current?.focus();
       return;
