@@ -141,8 +141,9 @@ export function mergeFrozenColumns(previous, columns) {
  *
  * @param {object} props  AG Grid cell renderer props, plus cellRendererParams `link` and `openLink`
  */
-export function LinkCell({ value, data, link, openLink }) {
-  const text = value === null || value === undefined ? '' : String(value);
+export function LinkCell({ value, valueFormatted, data, link, openLink }) {
+  const shown = valueFormatted ?? value;
+  const text = shown === null || shown === undefined ? '' : String(shown);
   const target = linkTarget(link, data);
   if (!target) {
     return text;

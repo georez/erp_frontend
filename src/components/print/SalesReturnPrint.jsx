@@ -3,7 +3,7 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fetchJson } from '@/utils/fetchJson';
-import PrintDocument, { Signatures } from './PrintDocument';
+import PrintDocument, { Amount, Signatures } from './PrintDocument';
 import { DocumentTotals, ProductLines, hasVatLines } from './ProductLines';
 
 /**
@@ -26,7 +26,12 @@ export default function SalesReturnPrint({ id }) {
       ...(salesReturn.salesInvoiceId ? [{ label: 'عن الفاتورة', value: `رقم ${salesReturn.salesInvoiceId}` }] : []),
     ] : []}>
     {salesReturn && <>
-      <ProductLines lines={salesReturn.lines} hasVat={hasVat} discountHeader="خصم شامل %"
+      {/* Each line's VAT rather than its rate, when the document has any: the VAT isn't the value × the rate (خصم ثم خصم
+          takes it from the minimum discount), so the rate couldn't be checked against the VAT total */}
+      <ProductLines lines={salesReturn.lines} hasVat={false} discountHeader="خصم شامل %"
+        beforeValue={hasVat ? [{
+          key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
+        }] : []}
         batchesOf={(line) => [{ key: line.id, batchNumber: line.batchNumber, expiryDate: line.expiryDate }]}
         reasonsOf={(line) => line.reasons} />
       <div className="summary">

@@ -112,4 +112,7 @@ test('report statement amounts: a negative one in parentheses, at piasters', () 
   assert.equal(formatReportStatementAmount('-0.0002'), '0.00', 'rounds to nothing: no parentheses');
   assert.equal(formatReportStatementAmount('-0.006'), '(0.01)');
   assert.equal(formatReportStatementAmount(null), '');
+  assert.equal(formatReportStatementAmount(''), '', 'empty, not a crash');
+  assert.equal(formatReportStatementAmount('n/a'), 'n/a');
+  assert.equal(formatStatementAmount(''), '');
 });

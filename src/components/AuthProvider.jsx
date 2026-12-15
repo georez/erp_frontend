@@ -55,7 +55,9 @@ async function checkAndRefreshToken(csrfFetch, router, setAccessToken) {
     throw new Error(`Session refresh failed (${refreshResponse.status})`);
   }
 
-  router.push('/login');
+  // Back to this page after signing in again, with its open windows (in the URL), as the proxy's redirect does
+  const here = `${window.location.pathname}${window.location.search}`;
+  router.push(`/login?${new URLSearchParams({ callbackUrl: here })}`);
 }
 
 async function loadMe(csrfFetch, setAccessToken) {

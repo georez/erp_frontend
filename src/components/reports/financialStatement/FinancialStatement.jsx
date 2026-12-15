@@ -91,7 +91,7 @@ export default function FinancialStatement({ kind, formId, formTitle, execute, r
 
   /** Its lines as the page shows them, each indented by its level; the totals are lines of their own. */
   const exportRows = () => ({
-    columns: [{ label: 'البند', kind: 'text' }, { label: 'المبلغ', kind: 'amount' }],
+    columns: [{ label: 'البند', kind: 'text' }, { label: 'المبلغ', kind: 'statement-amount' }],
     rows: rows.map((row) => [indented(row.label, Number(row.level)), row.amount]),
     totals: null,
   });

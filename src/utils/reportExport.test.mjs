@@ -29,6 +29,7 @@ test('a tree name moves in by its depth and a zero amount is left empty', () => 
 test('values are printed as the app shows them', () => {
   assert.equal(printedValue('1234.5000000', 'amount'), '1,234.50');
   assert.equal(printedValue('1652.9135', 'amount'), '1,652.91');
+  assert.equal(printedValue('-1250.5', 'statement-amount'), '(1,250.50)', 'as the financial statement shows it');
   assert.equal(printedValue('2026-12-01', 'date'), '01/12/2026');
   assert.equal(printedValue('2026-12-01T13:45:10', 'datetime'), '01/12/2026 13:45');
   assert.equal(printedValue(true, 'boolean'), 'نعم');
