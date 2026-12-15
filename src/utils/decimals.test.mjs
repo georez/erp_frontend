@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Big } from 'bigdecimal.js';
 import {
   formatDecimal, normalizeDecimalText, parseDecimal, parsePercent, parseWholeUnits,
-  formatAmount, formatPrintedAmount, formatStatementAmount, printedRounding,
+  formatAmount, formatPrintedAmount, formatStatementAmount, printedRounding, formatReportAmount,
+  formatReportStatementAmount,
 } from './decimals.js';
 
 test('a printout shows the rounding its printed net and VAT need to add up to its total', () => {
@@ -94,4 +95,24 @@ test('a percent is 0 to 100 with up to 3 decimals', () => {
   for (const text of ['-1', '100.001', '1.1234', '', 'abc']) {
     assert.equal(parsePercent(text), null, text);
   }
+});
+
+test('report amounts: piasters, rounded half up, always two decimals, tiny ones as 0.00', () => {
+  assert.equal(formatReportAmount('1652.9135000'), '1,652.91');
+  assert.equal(formatReportAmount('850'), '850.00');
+  assert.equal(formatReportAmount('22.2225'), '22.22', 'a unit cost too');
+  assert.equal(formatReportAmount('22.225'), '22.23');
+  assert.equal(formatReportAmount('0.003'), '0.00');
+  assert.equal(formatReportAmount(null), '');
+});
+
+test('report statement amounts: a negative one in parentheses, at piasters', () => {
+  assert.equal(formatReportStatementAmount('-1250.5000000'), '(1,250.50)');
+  assert.equal(formatReportStatementAmount('1250.555'), '1,250.56');
+  assert.equal(formatReportStatementAmount('-0.0002'), '0.00', 'rounds to nothing: no parentheses');
+  assert.equal(formatReportStatementAmount('-0.006'), '(0.01)');
+  assert.equal(formatReportStatementAmount(null), '');
+  assert.equal(formatReportStatementAmount(''), '', 'empty, not a crash');
+  assert.equal(formatReportStatementAmount('n/a'), 'n/a');
+  assert.equal(formatStatementAmount(''), '');
 });

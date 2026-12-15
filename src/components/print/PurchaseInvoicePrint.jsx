@@ -29,12 +29,17 @@ export default function PurchaseInvoicePrint({ id }) {
         ? [{ label: 'بتاريخ', value: dayjs(invoice.supplierInvoiceDate).format('DD/MM/YYYY') }] : []),
     ] : []}>
     {invoice && <>
-      <ProductLines lines={invoice.lines} hasVat={hasVat}
+      {/* Each line's VAT rather than its rate, when the document has any: the VAT isn't the value × the rate (خصم ثم خصم
+          takes it from the minimum discount), so the rate couldn't be checked against the VAT total */}
+      <ProductLines lines={invoice.lines} hasVat={false}
         discountHeader={invoice.vatMethod === DISCOUNT_THEN_DISCOUNT ? 'خصم شامل %' : 'خصم %'}
         afterQuantity={[{ key: 'bonus', header: 'بونص', cell: (line) => <Num value={line.bonusQuantity} /> }]}
-        beforeValue={[{
-          key: 'unitCost', header: 'تكلفة الوحدة بدون ض', cell: (line) => <Amount value={line.unitCost} />,
-        }]}
+        beforeValue={[
+          ...(hasVat ? [{
+          key: 'vatAmount', header: 'الضريبة', cell: (line) => <Amount value={line.vatAmount} />,
+        }] : []),
+          { key: 'unitCost', header: 'تكلفة الوحدة بدون ض', cell: (line) => <Amount value={line.unitCost} /> },
+        ]}
         batchesOf={(line) => line.batches.map((batch) => ({ key: batch.id, ...batch }))} />
       <div className="summary">
         <DocumentTotals document={invoice} hasVat={hasVat} balances={{

@@ -200,8 +200,8 @@ function FaxChooser({ faxes, chosen, onChange }) {
   </Stack>;
 }
 
-/** The difference shown with its sign, left to right. */
-const signed = (value) => (value == null ? '' : `${value.startsWith('-') ? '' : '+'}${value}`);
+/** The difference shown with its sign, left to right: "+5", "-2", "0". */
+const signed = (value) => (value == null ? '' : `${value.startsWith('-') || Number(value) === 0 ? '' : '+'}${value}`);
 
 /**
  * The suggestion by supplier: each line kept (ticked) with the quantity to buy, which may be changed; then the drafts.

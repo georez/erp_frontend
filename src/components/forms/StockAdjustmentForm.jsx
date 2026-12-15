@@ -130,7 +130,7 @@ const differenceColumn = {
  * greyed (a loss always goes at the average).
  */
 const costDiscountColumn = {
-  field: 'costDiscountPercent', headerName: 'الخصم %', flex: 0.8, minWidth: 80,
+  field: 'costDiscountPercent', headerName: 'خصم التكلفة بدون ضريبة %', flex: 0.8, minWidth: 80,
   valueFormatter: ({ value }) => formatAmount(value),
   cellStyle: ({ data, node }) => {
     const greyed = !node.rowPinned && isAtAverage(data);
@@ -138,7 +138,7 @@ const costDiscountColumn = {
   },
   tooltipValueGetter: ({ data, node }) => {
     const isAverage = !node.rowPinned && isAtAverage(data) && data.costDiscountPercent != null;
-    return isAverage ? 'خصم متوسط التكلفة' : undefined;
+    return isAverage ? 'خصم متوسط التكلفة بدون ضريبة' : undefined;
   },
 };
 
@@ -344,9 +344,9 @@ ${missingSerials}`,
       <EntryField label="الكمية الفعلية" kind="numeric" value={entry.countedQuantity}
         onChange={setField('countedQuantity')} inputRef={countedRef} error={entryRow.errors.countedQuantity}
         minWidth={110} />
-      <EntryField label="الخصم %" kind="decimal" placeholder="للزيادة عن الرصيد" value={entry.discountPercent}
+      <EntryField label="خصم التكلفة بدون ضريبة %" kind="decimal" placeholder="للزيادة عن الرصيد" value={entry.discountPercent}
         onChange={setField('discountPercent')} inputRef={discountRef} error={entryRow.errors.discountPercent}
-        minWidth={130} />
+        minWidth={170} />
       <OkButton okRef={okRef} onClick={saveEntry} updating={isOneOfTheLines(entry, lines)} />
     </EntryRow>}
 

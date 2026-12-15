@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
-import { formatStatementAmount } from '@/utils/decimals';
+import { formatReportStatementAmount } from '@/utils/decimals';
 import { openLinkOnPlainClick, useOpenLink } from '@/utils/useOpenLink';
 import { parseJsonObject } from '@/utils/reportutils';
 import { indented } from '@/utils/reportExport';
@@ -53,7 +53,7 @@ export default function WarehouseIncomeStatement({ formId, formTitle, execute, r
 
   /** Its lines as the page shows them, each indented by its level, a column of amounts per warehouse. */
   const exportRows = () => ({
-    columns: [{ label: 'البند', kind: 'text' }, ...columns.map((column) => ({ label: column.label, kind: 'amount' }))],
+    columns: [{ label: 'البند', kind: 'text' }, ...columns.map((column) => ({ label: column.label, kind: 'statement-amount' }))],
     rows: lines.map((line) => [indented(line.label, line.level),
       ...columns.map((column) => line.amounts[column.key] ?? null)]),
     totals: null,
@@ -84,7 +84,7 @@ export default function WarehouseIncomeStatement({ formId, formTitle, execute, r
                   : line.label}
               </TableCell>
               {columns.map((column) => <TableCell key={column.key} sx={{ ...lineStyle, ...weight, ...AMOUNT_CELL }}>
-                <Amount>{formatStatementAmount(line.amounts[column.key] ?? null)}</Amount>
+                <Amount>{formatReportStatementAmount(line.amounts[column.key] ?? null)}</Amount>
               </TableCell>)}
             </TableRow>;
           })}

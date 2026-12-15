@@ -1,7 +1,7 @@
 'use client';
 
 import { openLinkOnPlainClick } from '@/utils/useOpenLink';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { linkTarget, totalsRow } from '@/utils/reportutils';
 import { columnKind } from '@/utils/reportExport';
 
@@ -141,8 +141,9 @@ export function mergeFrozenColumns(previous, columns) {
  *
  * @param {object} props  AG Grid cell renderer props, plus cellRendererParams `link` and `openLink`
  */
-export function LinkCell({ value, data, link, openLink }) {
-  const text = value === null || value === undefined ? '' : String(value);
+export function LinkCell({ value, valueFormatted, data, link, openLink }) {
+  const shown = valueFormatted ?? value;
+  const text = shown === null || shown === undefined ? '' : String(shown);
   const target = linkTarget(link, data);
   if (!target) {
     return text;
@@ -209,7 +210,7 @@ export function gridColumnDefs(reportColumns, visibleColumns, frozenColumns, ope
     }
     if (column.format === 'amount') {
       // Only what's shown: the rows keep the exact value (the total row adds those up)
-      columnDef.valueFormatter = ({ value }) => formatAmount(value);
+      columnDef.valueFormatter = ({ value }) => formatReportAmount(value);
     }
     return columnDef;
   });

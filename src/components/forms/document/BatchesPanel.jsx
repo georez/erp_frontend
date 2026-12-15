@@ -53,7 +53,7 @@ function SummaryStrip({ inStock }) {
     alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', px: 1.5, py: 0.75, flexShrink: 0,
     borderTop: 1, borderColor: 'divider',
   }}>
-    <Figure label="الخصم المرجح" value={discount == null ? '—' : `${formatAmount(discount)} %`} />
+    <Figure label="الخصم المرجح بدون ضريبة" value={discount == null ? '—' : `${formatAmount(discount)} %`} />
     <Figure label="اجمالي الكمية" value={formatAmount(inStock.totalQuantity)} />
   </Stack>;
 }

@@ -2,7 +2,7 @@
 
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { Big } from 'bigdecimal.js';
+import { Big, RoundingMode } from 'bigdecimal.js';
 import { fetchJson } from '@/utils/fetchJson';
 import { formatDecimal, formatPrintedAmount } from '@/utils/decimals';
 import { formatExpiry } from '@/utils/expiryDates';
@@ -16,8 +16,9 @@ function Signed({ value, amount = false }) {
   if (value == null) {
     return '—';
   }
-  const text = amount ? formatPrintedAmount(value) : formatDecimal(Big(value));
-  return <bdi dir="ltr">{Big(value).signum() > 0 ? `+${text}` : text}</bdi>;
+  const shown = amount ? Big(value).setScale(2, RoundingMode.HALF_UP) : Big(value);
+  const text = amount ? formatPrintedAmount(value) : formatDecimal(shown);
+  return <bdi dir="ltr">{shown.signum() > 0 ? `+${text}` : text}</bdi>;
 }
 
 /** The lines' values added up: the gains (positive), the losses (negative) and both. */

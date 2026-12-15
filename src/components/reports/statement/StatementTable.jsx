@@ -4,7 +4,7 @@ import { TableVirtuoso } from 'react-virtuoso';
 import { TableCell, TableRow } from '@mui/material';
 import { Big } from 'bigdecimal.js';
 import { balanceColumns, statementLineColumns } from '@/utils/statement';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { linkTarget } from '@/utils/reportutils';
 import { openLinkOnPlainClick } from '@/utils/useOpenLink';
 import { nonZero } from '@/utils/reportExport';
@@ -60,7 +60,7 @@ function dateText(row) {
 
 /** An amount cell's text: empty for zero or none, so a line's one side stands out. */
 function amountText(value) {
-  return value === null || value === undefined || Number(value) === 0 ? '' : formatAmount(value);
+  return value === null || value === undefined || Number(value) === 0 ? '' : formatReportAmount(value);
 }
 
 /** A link that opens as a dashboard window on a plain click (see useOpenLink). */
@@ -245,9 +245,9 @@ export default function StatementTable({ kind, subjectId, rows, summary, openLin
       case 'description':
         return 'الإجمالي';
       case 'debit':
-        return formatAmount(summary.debit);
+        return formatReportAmount(summary.debit);
       case 'credit':
-        return formatAmount(summary.credit);
+        return formatReportAmount(summary.credit);
       case 'balance_debit':
         return closing.debit;
       case 'balance_credit':

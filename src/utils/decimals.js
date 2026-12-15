@@ -9,10 +9,13 @@ import { Big, RoundingMode } from 'bigdecimal.js';
 const MAX_INTEGER_DIGITS = 18;
 
 const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/;
+
+/** Whether the value is decimal text (or a JSON number) an amount can be formatted from. */
+const isDecimal = (value) => value !== null && value !== undefined && DECIMAL_TEXT.test(String(value));
 // Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, as an Arabic keyboard types them
 const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
 
-/** The decimals an amount is shown with at most: the backend keeps money to 7 (numeric(18, 7)). */
+/** The decimals an amount is shown with at most: the backend keeps money to 7 (numeric(25, 7)). */
 export const AMOUNT_DECIMALS = 7;
 
 /** An amount as shown (formatAmount): rounded half up to AMOUNT_DECIMALS. */
@@ -36,10 +39,13 @@ export function printedRounding(document) {
   return printed(document.total).subtract(printed(document.netTotal)).subtract(printed(document.vatTotal));
 }
 
-/** An amount as financial statements show it: a negative one in parentheses, "(1,250.5)"; none for none. */
+/**
+ * An amount as a statement outside the reports shows it (the year closing's): a negative one in parentheses,
+ * "(1,250.5)"; none for none, and anything that isn't a number as it is.
+ */
 export function formatStatementAmount(value) {
-  if (value == null) {
-    return '';
+  if (!isDecimal(value)) {
+    return value == null ? '' : String(value);
   }
   const amount = shown(value);
   return amount.signum() < 0 ? `(${formatAmount(amount.negate().toPlainString())})` : formatAmount(value);
@@ -75,8 +81,8 @@ export function formatDecimal(value) {
 }
 
 /**
- * An amount (decimal text, or a JSON number for small integers) as screens, report grids and exports show it (printouts
- * show piasters: formatPrintedAmount): all
+ * An amount (decimal text, or a JSON number for small integers) as the screens show it (printouts and reports show
+ * piasters: formatPrintedAmount, formatReportAmount): all
  * its decimals up to AMOUNT_DECIMALS (rounded half up past them), without trailing zeros, with thousands separators:
  * "1652.9135000" → "1,652.9135", "61900.5000000" → "61,900.5", "850.00" → "850", "0.0036" → "0.0036". Empty for
  * none; anything that isn't a number is shown as it is.
@@ -107,6 +113,24 @@ export function formatPrintedAmount(value) {
   }
   const [integer, fraction] = printed(text).toPlainString().split('.');
   return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
+}
+
+/**
+ * An amount as the report pages show it (grids, statements, financial statements, and their printouts): like a
+ * printout, rounded half up to piasters, always two decimals: "1652.9135" → "1,652.91", "850" → "850.00". Unit
+ * amounts too (unit costs, averages, public prices). Only what's shown: the rows keep the exact value, so a total is
+ * the exact total, rounded, and a tiny amount shows as "0.00". Discounts and other percents aren't amounts: the
+ * reports send them already rounded.
+ */
+export const formatReportAmount = formatPrintedAmount;
+
+/** An amount as a financial statement report shows it (formatReportAmount): a negative one in parentheses, "(1,250.50)". */
+export function formatReportStatementAmount(value) {
+  if (!isDecimal(value)) {
+    return value == null ? '' : String(value);
+  }
+  const amount = printed(value);
+  return amount.signum() < 0 ? `(${formatReportAmount(amount.negate().toPlainString())})` : formatReportAmount(value);
 }
 
 const WHOLE_NUMBER = /^\d+$/;

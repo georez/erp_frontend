@@ -6,7 +6,7 @@ import { Box } from '@mui/material';
 import { AgGridProvider, AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule } from 'ag-grid-community';
 import { Big } from 'bigdecimal.js';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { DATE_SHOWN, DATE_TIME_SHOWN } from '@/components/ui/DateTimeFields';
 import { AUTO_SIZE_STRATEGY, autoSizeColumns, LinkCell, totalRowStyle } from '../reportGrid';
 import { columnKind } from '@/utils/reportExport';
@@ -98,7 +98,7 @@ function columnDef(column, openLink) {
       filterValueGetter: ({ data }) => (isEmpty(data[column.name]) ? null : Number(data[column.name])),
     });
     if (column.format === 'amount') {
-      def.valueFormatter = ({ value }) => formatAmount(value);
+      def.valueFormatter = ({ value }) => formatReportAmount(value);
     }
   } else if (column.inputType === 'date' || column.inputType === 'datetime-local') {
     const shown = column.inputType === 'date' ? DATE_SHOWN : DATE_TIME_SHOWN;

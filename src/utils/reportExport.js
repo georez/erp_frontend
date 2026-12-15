@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { formatAmount } from './decimals.js';
+import { formatReportAmount, formatReportStatementAmount } from './decimals.js';
 import { readErrorMessage } from './fetchJson.js';
 
 /*
@@ -9,7 +9,8 @@ import { readErrorMessage } from './fetchJson.js';
  * of its own.
  *
  * An export: { subtitle, columns: [{ label, kind }], rows: [[value, ...]], totals: [value, ...] | null }, kinds as the
- * backend's ReportExport: text, number, amount, date, datetime, boolean.
+ * backend's ReportExport: text, number, amount, statement-amount (a financial statement's: a negative one in
+ * parentheses), date, datetime, boolean.
  */
 
 /** A report column's kind (ReportExport) from its metadata: its input type, and amounts by their format. */
@@ -128,7 +129,9 @@ export function printedValue(value, kind) {
   }
   switch (kind) {
     case 'amount':
-      return formatAmount(value);
+      return formatReportAmount(value);
+    case 'statement-amount':
+      return formatReportStatementAmount(value);
     case 'date':
       return dayjs(value).isValid() ? dayjs(value).format('DD/MM/YYYY') : String(value);
     case 'datetime':
@@ -140,7 +143,7 @@ export function printedValue(value, kind) {
   }
 }
 
-const NUMERIC_KINDS = new Set(['amount', 'number']);
+const NUMERIC_KINDS = new Set(['amount', 'statement-amount', 'number']);
 
 /** The text as a CSS string's content, between double quotes; "<" escaped too, so it can't end the <style> element. */
 const cssString = (text) => String(text).replace(/[\\"]/g, '\\$&').replace(/</g, '\\3c ').replace(/[\r\n]+/g, ' ');

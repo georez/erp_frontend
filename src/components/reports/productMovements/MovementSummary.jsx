@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, Stack, Table, TableBody, TableCell, TableFooter, TableHead, TableRow, Typography } from '@mui/material';
-import { formatAmount, formatDecimal } from '@/utils/decimals';
+import { formatReportAmount, formatDecimal } from '@/utils/decimals';
 import { Big } from 'bigdecimal.js';
 import { stockTotalRow } from '@/utils/productMovements';
 import { Amount, AMOUNT_CELL } from '../virtualTable';
@@ -90,7 +90,7 @@ function OperationsTable({ title, operations, total }) {
           <TableCell>{operation.name}</TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{operation.documents}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{quantityText(operation.quantity)}</Amount></TableCell>
-          <TableCell sx={AMOUNT_CELL}><Amount>{formatAmount(operation.value)}</Amount></TableCell>
+          <TableCell sx={AMOUNT_CELL}><Amount>{formatReportAmount(operation.value)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{percentText(operation.discountPercent)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}><Amount>{percentText(operation.costDiscountPercent)}</Amount></TableCell>
           <TableCell sx={AMOUNT_CELL}>
@@ -103,7 +103,7 @@ function OperationsTable({ title, operations, total }) {
           <TableCell>الإجمالي</TableCell>
           <TableCell />
           <TableCell sx={AMOUNT_CELL}><Amount>{quantityText(total.quantity)}</Amount></TableCell>
-          <TableCell sx={AMOUNT_CELL}><Amount>{formatAmount(total.value)}</Amount></TableCell>
+          <TableCell sx={AMOUNT_CELL}><Amount>{formatReportAmount(total.value)}</Amount></TableCell>
           <TableCell />
           <TableCell />
           <TableCell />
@@ -128,7 +128,7 @@ function OperationsTable({ title, operations, total }) {
  */
 export default function MovementSummary({ summary, stock, byBatch, withSerials, warehouseId, openLink }) {
   const { publicPrice, opening, operations, totalIn, totalOut, closing } = summary;
-  const figure = ({ quantity, value }) => ({ quantity: quantityText(quantity), value: formatAmount(value) });
+  const figure = ({ quantity, value }) => ({ quantity: quantityText(quantity), value: formatReportAmount(value) });
   const chosenWarehouse = warehouseId === null ? null
     : stock.warehouses.find((row) => String(row.warehouse_id) === String(warehouseId));
 
@@ -139,7 +139,7 @@ export default function MovementSummary({ summary, stock, byBatch, withSerials, 
         + ' فقط؛ الرصيد الآن لكل المخازن.'}
     </Typography>}
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-      <Figure label="سعر الجمهور" quantity={formatAmount(publicPrice)} />
+      <Figure label="سعر الجمهور" quantity={formatReportAmount(publicPrice)} />
       <Figure label="رصيد أول المدة" {...figure(opening)} />
       <Figure label="إجمالي الوارد" {...figure(totalIn)} />
       <Figure label="إجمالي المنصرف" {...figure(totalOut)} />

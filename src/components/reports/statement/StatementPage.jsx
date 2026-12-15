@@ -4,19 +4,19 @@ import { useMemo } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { balanceColumns, statementSummary } from '@/utils/statement';
 import { parseJsonObject } from '@/utils/reportutils';
-import { formatAmount } from '@/utils/decimals';
+import { formatReportAmount } from '@/utils/decimals';
 import { useOpenLink } from '@/utils/useOpenLink';
 import ReportPageFrame from '../ReportPageFrame';
 import { monthToDate, useReportPage } from '../useReportPage';
 import StatementTable, { statementExport } from './StatementTable';
 
-/** One side of a summary pair: "مدين" or "دائن" over its amount (0 when it has none). */
+/** One side of a summary pair: "مدين" or "دائن" over its amount (0.00 when it has none). */
 function SideFigure({ side, amount }) {
   return <Box sx={{ minWidth: 110 }}>
     <Typography variant="caption" color="text.secondary">{side}</Typography>
     {/* Under its caption (the box is right to left); the number itself left to right, so a sign stays in front */}
     <Typography sx={{ fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' }}>
-      <bdi dir="ltr">{amount || '0'}</bdi>
+      <bdi dir="ltr">{amount || formatReportAmount('0')}</bdi>
     </Typography>
   </Box>;
 }
@@ -85,7 +85,7 @@ export default function StatementPage({ kind, formId, formTitle, execute, reques
     const closing = balanceColumns(summary.closing);
     figures = <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', p: 1, flexShrink: 0 }}>
       <SummaryPair label="رصيد أول المدة" debit={opening.debit} credit={opening.credit} />
-      <SummaryPair label="حركة الفترة" debit={formatAmount(summary.debit)} credit={formatAmount(summary.credit)} />
+      <SummaryPair label="حركة الفترة" debit={formatReportAmount(summary.debit)} credit={formatReportAmount(summary.credit)} />
       <SummaryPair label="رصيد آخر المدة" debit={closing.debit} credit={closing.credit} />
     </Stack>;
   }

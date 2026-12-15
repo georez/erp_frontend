@@ -80,7 +80,7 @@ const gridColumns = (isPosted, onDelete) => [
   expiryColumn(),
   amountColumn('quantity', 'الكمية', 85),
   amountColumn('publicPrice', 'سعر الجمهور'),
-  amountColumn('discountPercent', 'الخصم %'),
+  amountColumn('discountPercent', 'خصم التكلفة بدون ضريبة %'),
   amountColumn('unitCost', 'تكلفة الوحدة', 100),
   amountColumn('value', 'القيمة', 100),
   ...deleteColumn(isPosted, onDelete),
@@ -180,8 +180,8 @@ export default function OpeningBalanceForm({ formId, formTitle, openingBalanceId
         error={entryRow.errors.expiryDate} />
       <EntryField label="الكمية" kind="numeric" value={entry.quantity} onChange={setField('quantity')}
         inputRef={quantityRef} error={entryRow.errors.quantity} />
-      <EntryField label="الخصم %" kind="decimal" value={entry.discountPercent} onChange={setField('discountPercent')}
-        inputRef={discountRef} error={entryRow.errors.discountPercent} />
+      <EntryField label="خصم التكلفة بدون ضريبة %" kind="decimal" value={entry.discountPercent} onChange={setField('discountPercent')}
+        inputRef={discountRef} error={entryRow.errors.discountPercent} minWidth={170} />
       <OkButton okRef={okRef} onClick={saveEntry} updating={isOneOfTheLines(entry, lines)} />
     </EntryRow>}
 
