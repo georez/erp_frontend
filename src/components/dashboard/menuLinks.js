@@ -182,7 +182,8 @@ export const MENU_MODULES = [
     links: [
       // Not by GET /api/settings: every role that prints reads the settings, and only who may change them sees the page
       pageLink('الإعدادات', 'settings', ['PUT /api/settings', 'PUT /api/settings/logo', 'DELETE /api/settings/logo',
-        'PUT /api/settings/sales-drafts', 'PUT /api/settings/watermark', 'DELETE /api/settings/watermark']),
+        'PUT /api/settings/sales-drafts', 'PUT /api/settings/sales-discount-rounding', 'PUT /api/settings/watermark',
+        'DELETE /api/settings/watermark']),
       pageLink('المستخدمون', 'users', ['GET /api/users']),
       pageLink('الأدوار', 'roles', ['GET /api/roles']),
       reportLink('سجل الدخول', 'loginEventsReport'),

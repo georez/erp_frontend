@@ -17,6 +17,8 @@ const LOGO_URL = '/api/settings/logo';
 const WATERMARK_URL = '/api/settings/watermark';
 // How long a sales draft may stay unchanged in its products phase: a request and permission of its own
 const SALES_DRAFTS_URL = '/api/settings/sales-drafts';
+// How the discount a sale gives is rounded down: a request and permission of its own
+const SALES_DISCOUNT_ROUNDING_URL = '/api/settings/sales-discount-rounding';
 // The backend's TenantSettingsService.MAX_LOGO_BYTES, for the watermark too
 const MAX_PICTURE_KILOBYTES = 512;
 
@@ -43,6 +45,13 @@ const SALES_BATCH_ORDERS = [
   { value: 'LIFO', label: 'آخر وارد أولاً (LIFO)' },
 ];
 
+// How the discount a sale gives is rounded down (the backend's SalesDiscountRounding)
+const SALES_DISCOUNT_ROUNDINGS = [
+  { value: 'ONE', label: 'الجبر للواحد' },
+  { value: 'HALF', label: 'الجبر للنص' },
+  { value: 'NONE', label: 'لا يوجد جبر' },
+];
+
 // The company's details printed documents show at the top, with their longest texts (the backend's V7); numbers are
 // typed left to right
 const COMPANY_FIELDS = [
@@ -59,14 +68,15 @@ const SCANNER_GROUP_SEPARATOR = 'scannerGroupSeparator';
 /**
  * The tenant's settings (/api/settings). A choice is saved as soon as it's made, a text when the cursor leaves it, and
  * the logo or the watermark when its file is chosen; the form then shows the settings as the backend has them. What
- * the user may not change (usePermissions) is shown, not editable. The sales drafts' idle minutes have a request (and
- * permission) of their own.
+ * the user may not change (usePermissions) is shown, not editable. The sales drafts' idle minutes and the sales
+ * discounts' rounding each have a request (and permission) of their own.
  */
 export default function SettingsForm() {
   const { csrfFetch } = useContext(AuthContext);
   const permissions = usePermissions();
   const mayEdit = permissions.has(`PUT ${SETTINGS_URL}`);
   const mayChangeSalesDrafts = permissions.has(`PUT ${SALES_DRAFTS_URL}`);
+  const mayChangeDiscountRounding = permissions.has(`PUT ${SALES_DISCOUNT_ROUNDING_URL}`);
   const { data: settings, error: loadError, mutate } = useSWR(SETTINGS_URL, fetchJson,
     { revalidateOnFocus: false });
   const [errorMessage, setErrorMessage] = useState(null);
@@ -138,6 +148,12 @@ export default function SettingsForm() {
     }
   };
 
+  const saveDiscountRounding = (rounding) => send(SALES_DISCOUNT_ROUNDING_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rounding }),
+  });
+
   const uploadPicture = async (picture, file) => {
     // Checked here too: a file much larger than a picture may be cut off on its way to the backend (a connection
     // error), before the backend could say why
@@ -171,6 +187,15 @@ export default function SettingsForm() {
         <RadioGroup aria-labelledby="sales-batch-order" value={settings.salesBatchOrder}
           onChange={(event) => save({ salesBatchOrder: event.target.value })}>
           {SALES_BATCH_ORDERS.map(({ value, label }) =>
+            <FormControlLabel key={value} value={value} control={<Radio />} label={label} />)}
+        </RadioGroup>
+      </FormControl>
+
+      <FormControl disabled={saving || !mayChangeDiscountRounding}>
+        <FormLabel id="sales-discount-rounding">جبر خصم المبيعات</FormLabel>
+        <RadioGroup aria-labelledby="sales-discount-rounding" value={settings.salesDiscountRounding}
+          onChange={(event) => saveDiscountRounding(event.target.value)}>
+          {SALES_DISCOUNT_ROUNDINGS.map(({ value, label }) =>
             <FormControlLabel key={value} value={value} control={<Radio />} label={label} />)}
         </RadioGroup>
       </FormControl>
